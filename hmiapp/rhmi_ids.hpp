@@ -60,7 +60,7 @@ const unsigned kAutostartModel = 34;
 const unsigned kStartButton = 61;
 const unsigned kStopButton = 62;  // hidden while Android Auto is stopped
 
-// ---- Mini-AA QR page (flare_page.hpp) ----------------------------------------------------------------------------------
+// ---- Mini-AA QR page (flare_page.hpp) -------------------------------------------------------------------------------
 const unsigned kPinResultModel = 85;    // raDataModel: the speller's text, emptied after each OK
 const unsigned kPinTitleModel = 86;     // the speller's title
 const unsigned kQrImageModel = 87;      // raImageModel: the QR code, as a PNG file
