@@ -39,6 +39,25 @@ public final class AudioWifiSettingTest {
                 AudioWifiSetting.withEnabled("# comment\n\n", false).equals("# comment\n\noff\n"),
                 "blank lines and comments survive");
 
+        check(!AudioWifiSetting.supportsOff("0.1.9"), "0.1.9 does not read the off line");
+        check(!AudioWifiSetting.supportsOff("0.1.8"), "0.1.8 does not read the off line");
+        check(!AudioWifiSetting.supportsOff(null), "missing version does not read the off line");
+        check(!AudioWifiSetting.supportsOff("unknown"), "invalid version does not read the off line");
+        check(AudioWifiSetting.supportsOff("0.1.10-test.1"), "0.1.10-test.1 reads the off line");
+        check(AudioWifiSetting.supportsOff("0.1.10-test.2"), "later test builds read the off line");
+        check(AudioWifiSetting.supportsOff("0.1.10"), "0.1.10 reads the off line");
+        check(AudioWifiSetting.supportsOff("0.2.0"), "later releases read the off line");
+
+        check(
+                AudioWifiSetting.isEnabledForVersion(true, "off\n", false, "0.1.9"),
+                "0.1.9 shows sound on while audio-wifi exists");
+        check(
+                !AudioWifiSetting.isEnabledForVersion(false, "", true, "0.1.9"),
+                "0.1.9 shows sound off with select-bt-audio only");
+        check(
+                !AudioWifiSetting.isEnabledForVersion(true, "off\n", false, "0.1.10-test.1"),
+                "0.1.10-test.1 shows the off line");
+
         if (failures > 0) {
             System.out.println("FAIL: audio wifi setting, " + failures + " check(s) failed");
             System.exit(1);

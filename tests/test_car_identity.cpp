@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // hmiapp/car_identity.hpp: the series of the car's coding byte, the VIN's serial number in a CDS text, the vehicle id
-// made from it, the log's masking, and the lines the app writes for Flare Drive. Every series the coding can name is
+// made from it, the log's masking, and the lines the app writes to the car file. Every series the coding can name is
 // one core/sdr_builder.cpp knows, so the line the app offers is one the service reads.
 #include <stdio.h>
 #include <unistd.h>
@@ -117,6 +117,6 @@ int main() {
     }
     puts(
         "PASS car identity: the series of the coding byte, the VIN's serial number in a CDS text, its vehicle id, the "
-        "log's masking, the lines for Flare Drive read as the service reads them");
+        "log's masking, the lines in the car file read as the service reads them");
     return 0;
 }

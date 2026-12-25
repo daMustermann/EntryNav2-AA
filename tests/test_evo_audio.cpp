@@ -139,7 +139,7 @@ void settingsFile() {
     unlink(pathOf("select").c_str());
     writeAll(pathOf("settings"), "");
     CHECK(evo::loadAudioSettings(pathOf("settings").c_str(), s) && s.pcm == "entertainment" && s.gainPercent == 100);
-    CHECK(s.route == 0x315);  // an empty file (Flare Drive's switch): CarPlay's media route to "entertainment"
+    CHECK(s.route == 0x315);  // an empty file: CarPlay's media route to "entertainment"
     CHECK(s.promptPcm == "carplay_alt" && s.promptRoute == 0x31A);  // and its prompt route, to its own PCM
     {
         // The prompt route goes with CarPlay's media route; it can be set, or set to 0 (prompts in the mix).

@@ -9,7 +9,7 @@
 #   sh setup.sh uninstall [--purge]         removes the two folders; --purge also deletes settings and logs
 #
 # Any iDrive software version is accepted: what decides is whether this car has what AA-EntryNav needs (the libraries
-# and the compatibility rehearsal). --other-software, which older Flare Drive versions pass, is accepted and does
+# and the compatibility rehearsal). --other-software, which older companion apps pass, is accepted and does
 # nothing.
 #
 # check and install run from the unpacked release archive, in /tmp. The installation puts this script in
@@ -984,7 +984,7 @@ fi
 PURGE=
 for arg in "$@"; do
     case $command:$arg in
-        check:--other-software | install:--other-software) ;; # older Flare Drive versions pass it: no effect
+        check:--other-software | install:--other-software) ;; # older companion apps pass it: no effect
         uninstall:--purge) PURGE=1 ;;
         *)
             usage

@@ -8,13 +8,30 @@ package dev.entrynav2.miniaa;
  * Bluetooth. Turning the setting on removes off/on lines; turning it off removes them and adds "off".
  */
 final class AudioWifiSetting {
+    /** The first release that reads an "off" line; older releases only check whether the file exists. */
+    static final String OFF_SUPPORT_VERSION = "0.1.10-test.1";
+
     private AudioWifiSetting() {}
+
+    static boolean supportsOff(String installedVersion) {
+        return ReleaseVersion.isValid(installedVersion)
+                && ReleaseVersion.compare(installedVersion, OFF_SUPPORT_VERSION) >= 0;
+    }
 
     static boolean isEnabled(boolean fileExists, String content, boolean selectBtExists) {
         if (!fileExists) {
             return !selectBtExists;
         }
         return enabledIn(content);
+    }
+
+    /** The state a car running this version actually has: older releases only check whether audio-wifi exists. */
+    static boolean isEnabledForVersion(
+            boolean fileExists, String content, boolean selectBtExists, String installedVersion) {
+        if (!supportsOff(installedVersion)) {
+            return fileExists || !selectBtExists;
+        }
+        return isEnabled(fileExists, content, selectBtExists);
     }
 
     static boolean enabledIn(String content) {

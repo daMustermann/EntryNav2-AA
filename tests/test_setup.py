@@ -555,7 +555,7 @@ def case_any_software_installs(unit):
     unit.write("etc/version", "202203011200\n")
     unit.unpack("2.0.0")
     expect(unit.run("check"), 0, "iDrive software 202203011200")
-    expect(unit.run("check", "--other-software"), 0, "Every check passed")  # older Flare Drive versions pass it
+    expect(unit.run("check", "--other-software"), 0, "Every check passed")  # older companion apps pass it
     expect(unit.run("install"), 0, "Installed and checked")
 
 

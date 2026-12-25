@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // What the car says about itself, as lines of the vehicle file (core/sdr_builder.cpp): its series and driver's side
 // from iDrive's coding (car_coding.hpp), and an id made from its VIN. The iDrive app writes them to contract::kCarFile;
-// Flare Drive offers them to the owner, who decides whether they go into the vehicle file. Nothing here writes that
-// file.
+// the owner decides whether they go into the vehicle file. Nothing here writes that file.
 //
 // Pure: no file, no clock. tests/test_car_identity.cpp.
 #ifndef AA_ENTRYNAV_HMIAPP_CAR_IDENTITY_HPP
@@ -51,7 +50,7 @@ inline const char* seriesOfCoding(unsigned value) {
 }
 
 // No fuel is read: TYPE_OF_FUEL is the fuel the navigation's filling station search looks for, not the engine's. The
-// reference F20, a petrol car, has 3 there, alle_kraftstoffe (all fuels). The owner sets the fuel in Flare Drive.
+// reference F20, a petrol car, has 3 there, alle_kraftstoffe (all fuels). The owner sets the fuel in the vehicle file.
 
 // n characters a VIN can hold (ISO 3779): 0-9 and A-Z without I, O and Q.
 inline bool vinCharacters(const char* s, size_t n) {

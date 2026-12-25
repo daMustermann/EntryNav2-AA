@@ -1,5 +1,6 @@
 package dev.entrynav2.miniaa;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -25,6 +26,30 @@ public final class HeadUnitIntegration {
         final HeadUnit.Result status = unit.status("127.0.0.1", port, "secret");
         check(status.exitCode == 0, "status exits 0 (got " + status.exitCode + ")");
         check(status.output.contains("FAKE_STATUS_OK"), "status output: " + status.output);
+        check(
+                "0.1.10-test.1".equals(HeadUnit.installedVersion(status.output)),
+                "status reports the installed version: " + status.output);
+
+        unit.reboot("127.0.0.1", port, "secret");
+        check(Files.isRegularFile(testDir.resolve("reboot-called")), "reboot command reaches the head unit");
+
+        Files.write(testDir.resolve("reboot-refuse"), new byte[0]);
+        try {
+            unit.reboot("127.0.0.1", port, "secret");
+            check(false, "refused reboot accepted");
+        } catch (Exception expected) {
+            check(expected.getMessage() != null && expected.getMessage().contains("refused"),
+                    "refused reboot error: " + expected);
+        } finally {
+            Files.deleteIfExists(testDir.resolve("reboot-refuse"));
+        }
+        try {
+            unit.reboot("127.0.0.1", port, "wrong");
+            check(false, "reboot with wrong password accepted");
+        } catch (Exception expected) {
+            final String message = expected.getMessage() == null ? "" : expected.getMessage().toLowerCase(Locale.US);
+            check(message.contains("auth"), "reboot with wrong password error: " + expected);
+        }
 
         final HeadUnit.Result install = unit.install("127.0.0.1", port, "secret", archive);
         check(install.exitCode == 0, "install exits 0 (got " + install.exitCode + ", output " + install.output + ")");
@@ -49,6 +74,10 @@ public final class HeadUnitIntegration {
         HeadUnit.SoundState sound = soundUnit.readSound("127.0.0.1", port, "secret");
         check(!sound.fileExists, "sound setting starts without audio-wifi");
         check(sound.enabled, "sound over Wi-Fi starts on without the file");
+        check(
+                "0.1.10-test.1".equals(sound.installedVersion),
+                "sound read reports the installed version: " + sound.installedVersion);
+        check(AudioWifiSetting.supportsOff(sound.installedVersion), "0.1.10-test.1 can turn sound off");
 
         soundUnit.writeSound("127.0.0.1", port, "secret", "# keep 'quotes'\n");
         sound = soundUnit.readSound("127.0.0.1", port, "secret");
@@ -75,6 +104,14 @@ public final class HeadUnitIntegration {
         sound = soundUnit.readSound("127.0.0.1", port, "secret");
         check(!sound.fileExists && sound.selectBtExists, "select-bt-audio is seen without audio-wifi");
         check(!sound.enabled, "select-bt-audio turns sound over Wi-Fi off");
+
+        Files.write(
+                testDir.resolve("installed-setup.sh"),
+                ("#!/bin/sh\necho \"FAKE_STATUS_OK $1\"\necho \"  installed:        version 0.1.9 (fake)\"\n")
+                        .getBytes(StandardCharsets.UTF_8));
+        sound = soundUnit.readSound("127.0.0.1", port, "secret");
+        check("0.1.9".equals(sound.installedVersion), "old installed version is read: " + sound.installedVersion);
+        check(!AudioWifiSetting.supportsOff(sound.installedVersion), "0.1.9 cannot turn sound off");
 
         if (failures > 0) {
             System.out.println("FAIL: updater SSH, " + failures + " check(s) failed");

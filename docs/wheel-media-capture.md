@@ -1,8 +1,9 @@
 # Capture the steering-wheel media controls
 
 The reported fault happens with sound over Wi-Fi: the cluster says something like "no entertainment source selected"
-and scrolling or changing tracks does nothing. The wheel fix is awaiting a car capture. The USB cooldown is a
-separate change and is not needed for this capture.
+and scrolling or changing tracks does nothing. The roller skip, the cluster player and the track title are
+implemented and tested on PC only. A car session still checks them and records any dedicated next/previous buttons
+that are fitted. The USB cooldown is a separate change and is not needed for this capture.
 
 The updated `evo-mfl` is a developer tool, not an AA installation. It copies steering-wheel messages and sends plain
 Get reads on ControlElementsMFL 0x15.02 for telephone (0x400), volume (0x401), search (0x511), voice (0x512), special

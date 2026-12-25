@@ -1,7 +1,7 @@
 # Installing by hand
 
-The **Mini-AA** Android app installs EntryNav2-AA for you, and [Flare Drive](https://github.com/CallMeLewis/flare-drive-app) still works with the same files. This guide does the same job over SSH with `setup.sh`, the script that comes
-in every release archive. The script adds two folders to the head unit's system partition, `/opt/aa` and
+The **Mini-AA** Android app installs EntryNav2-AA for you. This guide does the same job over SSH with `setup.sh`, the
+script that comes in every release archive. The script adds two folders to the head unit's system partition, `/opt/aa` and
 `/opt/hmi/data/ro/Plugins/AAEntryNav`, and replaces none of BMW's files. It makes the partition writable only after
 every check has passed, and only for the few seconds the copy takes.
 
@@ -18,7 +18,8 @@ each of its steps, as [how setup.sh protects the head unit](#how-setupsh-protect
 - An **EntryNav2** head unit. [COMPATIBILITY.md](COMPATIBILITY.md) lists the cars that have one.
 - A PC with an SSH client. Windows 10 and 11 have OpenSSH built in, and Linux and macOS work too.
 - An **ENET cable** from the car's OBD port to the PC. Leave the PC's network adapter on automatic addressing.
-- The head unit's **root password**. This project doesn't supply it.
+- The head unit's **root password**. Mini-AA has the default built in; for the manual steps, enter your car's
+  password.
 - A release archive, `entrynav2-aa-<version>-armhf.tar`, built by `tools/package_release.py`
   ([building it yourself](../README.md#building-it-yourself)). Its SHA-256 must match the `.sha256` file next to it.
 
@@ -186,25 +187,28 @@ scannen*, allow the camera and point the phone at the code. Android asks to save
 app takes the head unit address from the code, joins the car's Wi-Fi, downloads the new release if there is one and
 checks its SHA-256.
 
-Enter the head unit's root password. The app saves it encrypted on the phone when the box is ticked. The QR code
-never contains the root password. The app does not enable SSH and does not check the head unit's host key. Then tap
-the install button. The app copies the release to `/tmp/mini-aa-update.tar`, runs `sh /opt/aa/setup.sh install` over
-SSH and shows the result. If a step fails, it names the cause and offers to try again, open the Wi-Fi settings or
-enter the password again. Open *Technische Details* on that screen for the script's output.
+Mini-AA connects to the head unit as root over SSH. The root password is built in, and the app saves a changed
+password encrypted on the phone when the box is ticked. The QR code never contains the root password. The app does not
+enable SSH and does not check the head unit's host key. Then tap the install button. The app copies the release to
+`/tmp/mini-aa-update.tar`, runs `sh /opt/aa/setup.sh install` over SSH and shows the result. If a step fails, it names
+the cause and offers to try again, open the Wi-Fi settings or enter the password again. Open *Technische Details* on
+that screen for the script's output.
 
 On Android 8 to 10, connect the phone to the Wi-Fi named in the code in Wi-Fi settings first. If the camera or code
 scan fails, tap *Adresse eingeben* and enter the head unit's address: `169.254.1.0` on an ENET cable, or usually
 `192.168.43.1` on the car's Wi-Fi.
 
-When the install is done, the app shows how to restart the head unit: hold the on/off knob on the radio (the volume
-control) for about 30 seconds until the screen turns black, then wait for iDrive to start. Tap *Fertig*. The app does
-not restart the head unit. To check by hand, connect to the car again after the restart, run `sh /opt/aa/setup.sh
-status` and confirm the version and that the file checksums match. Then run `sh /opt/aa/setup.sh tidy` as above.
+When the install is done, the app offers *Auto neu starten*. Tap it and Mini-AA runs `reboot` over SSH; the dropped
+SSH link is expected. If the restart fails, hold the on/off knob on the radio (the volume control) for about 30
+seconds until the screen turns black, then wait for iDrive to start. Tap *Fertig* to restart by hand. To check by
+hand, connect to the car again after the restart, run `sh /opt/aa/setup.sh status` and confirm the version and that the
+file checksums match. Then run `sh /opt/aa/setup.sh tidy` as above.
 
 To change sound over Wi-Fi without SSH, open Mini-AA and tap *Ton über WLAN einstellen*. The app connects to the car,
 reads the current setting and shows whether sound over Wi-Fi is on. Turn *Sound über WLAN* off for Bluetooth audio or
-on for sound through Android Auto, tap *Einstellung speichern* and restart the head unit. The switch keeps the other
-lines in `/var/local/data/AA/audio-wifi`; it does not need an update.
+on for sound through Android Auto, tap *Einstellung speichern* and tap *Auto neu starten* or restart the head unit by
+hand. On a car that runs 0.1.9 or older, Mini-AA shows a note and offers *Update prüfen* instead, because those
+versions ignore the `off` line; update first. The switch keeps the other lines in `/var/local/data/AA/audio-wifi`.
 
 ## Checking an installation
 
@@ -261,10 +265,11 @@ The service reads the steering-wheel roller as it reads the phone and voice butt
 0x15.02's RotarySteps (0xC30) and RotaryPress (0xC31), each opened by one plain Get read when it starts. It changes no
 setting and sends nothing to the wheel. With sound over Wi-Fi, a roll then a push changes Android Auto's track.
 
-For the steering-wheel source warning with sound over Wi-Fi, the [wheel capture guide](wheel-media-capture.md)
-uses the developer tool `evo-mfl`. In addition to its existing read-only button queries, it sends plain Get requests
-for roller steps (0xC30) and roller press (0xC31) on ControlElementsMFL 0x15.02. It copies status messages without
-changing settings or selecting an entertainment source. It runs from `/tmp` and needs no installation.
+The cluster player and the track title for sound over Wi-Fi are in the iDrive app. The
+[wheel capture guide](wheel-media-capture.md) describes the read-only developer tool `evo-mfl`, which sends plain Get
+requests for the roller steps (0xC30), roller press (0xC31) and the other steering-wheel buttons on
+ControlElementsMFL 0x15.02, to check them in the car. It copies status messages without changing settings or
+selecting an entertainment source. It runs from `/tmp` and needs no installation.
 
 ## How setup.sh protects the head unit
 

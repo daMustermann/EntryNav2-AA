@@ -3,7 +3,7 @@
 // channel's name and the version of what goes over it.
 //
 // The installation procedure (docs/INSTALLATION.md, docs/MAINTENANCE.md) names the same paths: change both together.
-// Flare Drive reads them too.
+// Mini-AA reads them too.
 #ifndef AA_ENTRYNAV_PLATFORM_SERVICE_CONTRACT_HPP
 #define AA_ENTRYNAV_PLATFORM_SERVICE_CONTRACT_HPP
 
@@ -40,7 +40,7 @@ constexpr char kWirelessOff[] = "/var/local/data/AA/wireless-off";
 // present without kAudioWifi: use Bluetooth instead of sound over Wi-Fi. With sound over Bluetooth the iDrive app
 // switches iDrive's audio source to Bluetooth whenever Android Auto comes on screen (hmiapp/bt_audio.hpp).
 constexpr char kSelectBtAudio[] = "/var/local/data/AA/select-bt-audio";
-// The PIN of the Flare Drive page, as a salted hash, and the wrong PINs in a row (hmiapp/pin_lock.hpp). Deleting it
+// The PIN of the car page, as a salted hash, and the wrong PINs in a row (hmiapp/pin_lock.hpp). Deleting it
 // lets the next person to open the page choose a new PIN.
 constexpr char kFlarePin[] = "/var/local/data/AA/flare-pin";
 constexpr char kAppLog[] = "/var/local/data/AA/app.log";

@@ -11,8 +11,8 @@ The two have different readers:
 | For      | Developers reading the history                                    | People running EntryNav2-AA in their car        |
 | Says     | What changed in the project and why                               | What they can now do or notice in the car      |
 | Covers   | Every change, including refactoring, tests, CI, build and tooling | Only what someone using it can notice          |
-| Wording  | Technical terms, file, command and function names are fine        | The car's and Flare Drive's own words          |
-| How many | One per change, as it's made                                      | One CHANGELOG section and one note per release |
+| Wording  | Technical terms, file, command and function names are fine        | The car's and Mini-AA's own words               |
+| How many | One per change, as it's made                                      | One CHANGELOG section per release              |
 
 So a commit message is not a CHANGELOG bullet, and the other way round. A change nobody in the car sees, such as
 "Tag each published release on GitHub", still needs a clear commit message but gets no release note. How to write
@@ -62,16 +62,15 @@ never hold more than about 2 MB.
 
 ## Releases
 
-A release commit bumps `VERSION` and adds the release's section to [CHANGELOG.md](../CHANGELOG.md).
-`tools/publish_release.py prepare X.Y.Z "<summary>"` makes it. Its subject is
+A release commit bumps `VERSION` and adds the release's section to [CHANGELOG.md](../CHANGELOG.md). Its subject is
 `Release`, the version and a short summary of what's in it, never the bare version number:
 
 ```
 Release 0.1.1: Bluetooth audio as the phone connects, a smaller log
 ```
 
-`tools/publish_release.py publish` then builds that commit, publishes it to Flare Drive's catalog, tags it
-`vX.Y.Z` and gives the tag a GitHub Release.
+`tools/package_release.py` builds that commit's archive, and `tools/publish_github.py` gives the tag `vX.Y.Z` a GitHub
+Release that Mini-AA reads.
 
 ## Final check
 

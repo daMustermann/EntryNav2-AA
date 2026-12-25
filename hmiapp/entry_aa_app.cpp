@@ -22,8 +22,7 @@
 //   car_signals    gear, phone calls, day/night and driving mode from the car's CDS
 //   hold_machine   iDrive kept on the blank state while Android Auto is on screen (pure, tested on the PC)
 //   bt_audio       iDrive's own source switch to Bluetooth audio while Android Auto is on screen (when, in
-//   bt_audio_plan) flare_page     the Flare Drive row: PIN, then a QR code with the car's Wi-Fi for the Flare Drive
-//   phone app
+//   bt_audio_plan) flare_page     the car row: PIN, then a QR code with the car's Wi-Fi for Mini-AA
 // Uninstall: delete the plugin folder and reboot.
 #include <dlfcn.h>
 #include <stdint.h>

@@ -6,7 +6,6 @@ Every file of every commit is read from git itself, not from the working tree: w
   python tools/verify_repo.py --pre-push  the commits being pushed, as git lists them on the hook's input
 """
 
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 MAX_BYTES = 1024 * 1024
+# Mini-AA has this password built in on purpose; only a different car password needs to stay out of git.
+BUILT_IN_PASSWORD = "Entry0?Evo!1"
 FORBIDDEN_PREFIXES = ("artifacts/", ".secrets/", "rootfs/")
 NO_COMMIT = "0" * 40
 
@@ -67,19 +68,10 @@ def local_secrets():
     """(what it is, its bytes) for each secret this PC holds, read from where it lives, never from the repository."""
     found = []
     secret_file = ROOT / ".secrets/hu-password.txt"
-    if secret_file.exists() and secret_file.read_text(encoding="utf-8").strip():
-        found.append(("the car's password", secret_file.read_text(encoding="utf-8").strip().encode()))
-    # Flare Drive's release signing key (tools/publish_release.py): whoever holds it can sign a release list the app
-    # trusts.
-    key_file = Path(os.environ.get("FLARE_DRIVE_SIGNING_KEY", Path.home() / ".flare-drive" / "release-signing-key"))
-    if key_file.is_file() and key_file.read_text(encoding="utf-8").strip():
-        found.append(("the release signing key", key_file.read_text(encoding="utf-8").strip().encode()))
-    # The Cloudflare API token publish_release.py retire purges the cache with.
-    token_file = Path(
-        os.environ.get("FLARE_DRIVE_PURGE_TOKEN", Path.home() / ".flare-drive" / "cloudflare-purge-token")
-    )
-    if token_file.is_file() and token_file.read_text(encoding="utf-8").strip():
-        found.append(("the Cloudflare purge token", token_file.read_text(encoding="utf-8").strip().encode()))
+    if secret_file.exists():
+        value = secret_file.read_text(encoding="utf-8").strip()
+        if value and value != BUILT_IN_PASSWORD:
+            found.append(("the car's password", value.encode()))
     return found
 
 

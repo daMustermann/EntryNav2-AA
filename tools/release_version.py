@@ -1,5 +1,5 @@
 # Copyright (c) 2026 CallMeLewis
-"""Release version numbers: what tools/publish_release.py accepts, and their order.
+"""Release version numbers: what tools/publish_github.py and Mini-AA accept, and their order.
 
 A version is X.Y.Z for a stable build, or X.Y.Z-beta.N or X.Y.Z-test.N for a build to try before it (N from 1). Builds
 of the same X.Y.Z come in this order: every test build, then every beta build, then the stable build, which is always
@@ -8,7 +8,7 @@ above them. A higher X.Y.Z is above everything of a lower one, whatever its kind
     0.1.3 < 0.1.4-test.1 < 0.1.4-test.2 < 0.1.4-beta.1 < 0.1.4 < 0.1.5-test.1
 
 This is SemVer's order (a pre-release is below its release), except that test comes before beta, where SemVer would sort
-the two words alphabetically. Flare Drive compares versions the same way (NextStep.compareVersions).
+the two words alphabetically.
 """
 
 import re

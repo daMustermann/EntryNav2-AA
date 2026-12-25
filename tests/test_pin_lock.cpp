@@ -1,6 +1,6 @@
 // Copyright (c) 2026 CallMeLewis
-// hmiapp/pin_lock.hpp and hmiapp/sha256.hpp: the Flare Drive page's PIN, its lock and its file; SHA-256 against
-// FIPS 180-4's examples.
+// hmiapp/pin_lock.hpp and hmiapp/sha256.hpp: the car page's PIN, its lock and its file; SHA-256 against FIPS 180-4's
+// examples.
 #include <stdio.h>
 #include <string.h>
 

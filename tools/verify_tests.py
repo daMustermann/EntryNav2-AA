@@ -2,7 +2,7 @@
 """Check that every test runs somewhere: none forgotten in the Makefile, none built and never run.
 
 A test is run by the PC suite (make test-host, which CI runs) or by tests/run_qemu.py (the ARM tests under QEMU, which
-the pre-push hook and publish_release.py run through tools/verify_arm.py). Three things are checked:
+the pre-push hook runs through tools/verify_arm.py). Three things are checked:
   - every tests/test_* source is run by one of them, or listed in MANUAL with the reason it can't be;
   - every program the PC suite builds is also run by it;
   - every ARM program test-arm-all builds is run by tests/run_qemu.py, and everything run_qemu.py runs is built.

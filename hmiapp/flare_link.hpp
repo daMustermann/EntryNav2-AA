@@ -1,9 +1,9 @@
 // Copyright (c) 2026 CallMeLewis
-// What the Flare Drive page's QR code holds: how Flare Drive joins the car's Wi-Fi and finds the head unit on it.
+// What the car page's QR code holds: how Mini-AA joins the car's Wi-Fi and finds the head unit on it.
 //
 //   flaredrive://car?v=1&s=<Wi-Fi name>&p=<Wi-Fi password>&h=<head unit's address>
 //
-// Values are percent-encoded (RFC 3986): everything but letters, digits and "-._~". Flare Drive ignores parameters it
+// Values are percent-encoded (RFC 3986): everything but letters, digits and "-._~". Mini-AA ignores parameters it
 // does not know, so later versions may add some; v changes only if one of these changes meaning. Never the root
 // password. No SSH host key fingerprint: the head unit's keys come with BMW's system, the same in every car.
 //

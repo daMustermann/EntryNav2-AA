@@ -12,8 +12,8 @@ import java.util.Map;
  * A car code from the Mini-AA page in iDrive:
  * flaredrive://car?v=1&s=&lt;Wi-Fi name&gt;&amp;p=&lt;Wi-Fi password&gt;&amp;h=&lt;head unit address&gt;.
  *
- * The code never holds the root password. The checks match the car and Flare Drive, so a code from the car opens only
- * a private Wi-Fi network and a private IPv4 address.
+ * The link scheme stays as it is so older cars and Mini-AA builds keep working. The code never holds the root password.
+ * The checks keep a code from the car to a private Wi-Fi network and a private IPv4 address.
  */
 final class CarLink {
     private static final String PREFIX = "flaredrive://car?";

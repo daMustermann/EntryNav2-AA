@@ -1,5 +1,5 @@
 // Copyright (c) 2026 CallMeLewis
-// QR codes (ISO/IEC 18004, model 2) for the Flare Drive page: bytes in byte mode, error correction level M, the
+// QR codes (ISO/IEC 18004, model 2) for the car page: bytes in byte mode, error correction level M, the
 // smallest version that holds them (1 to 15, up to 77 x 77 modules), and the mask with the lowest penalty.
 //
 // Pure: no BMW call, no file. tests/test_qr_code.cpp compares the modules with a reference encoder's.

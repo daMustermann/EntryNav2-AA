@@ -24,7 +24,6 @@
 !/docs/
 !/hmiapp/
 !/platform/
-!/plugins/
 !/pyproject.toml
 !/requirements-dev.txt
 !/tests/
@@ -64,7 +63,6 @@ __pycache__/
 !/tools/evo_trial.cpp
 !/tools/format_sources.py
 !/tools/package_release.py
-!/tools/publish_release.py
 !/tools/publish_github.py
 !/tools/release_version.py
 !/tools/verify_arm.py
@@ -75,7 +73,6 @@ __pycache__/
 !/tools/verify_repo.py
 !/tools/verify_tests.py
 !/tools/verify_wireless.py
-!/tools/aa-sound-switch/
 !/mini-aa/
 
 # The build image is rebuilt from the Dockerfile; its wrapper is ours to keep

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 CallMeLewis
-// The Flare Drive row of the app's menu: a PIN typed with the iDrive's speller (in its masked PIN mode), then a page
-// with a QR code that tells Flare Drive the car's Wi-Fi and the head unit's address (flare_link.hpp). The first time,
+// The car row of the app's menu: a PIN typed with the iDrive's speller (in its masked PIN mode), then a page with a QR
+// code that gives Mini-AA the car's Wi-Fi and the head unit's address (flare_link.hpp). The first time,
 // the PIN is chosen and typed twice. Wrong PINs lock the page (pin_lock.hpp). The code is hidden while the car moves,
 // and dropped when the page is left: the next visit asks for the PIN again.
 //

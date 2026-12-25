@@ -7,7 +7,7 @@
 //   vehicle.dayNightChangeOver       "daynight <n>" (1 day, 2 night), also written to /tmp/aa-entrynav-daynight
 //   driving.mode / driving.mode35up  a real change between two valid modes only: the hold machine sends "drivemode"
 //                                    if iDrive's driving mode display then covers our state (popup_peek.hpp)
-//   driving.speedActual              kept for the Flare Drive page, which hides its QR code while the car moves
+//   driving.speedActual              kept for the car page, which hides its QR code while the car moves
 //   vehicle.VIN                      its serial number gives the vehicle id written to contract::kCarFile
 //                                    (car_identity.hpp); never logged
 //   vehicle.type                     logged only, masked: '{"type":255}', then '{"type":36}' on the reference F20

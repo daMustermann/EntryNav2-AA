@@ -89,9 +89,9 @@ def release_files(version: str) -> dict:
     files["opt/aa/VERSION"] = f"{version}\n".encode()
     files["setup.sh"] = files["opt/aa/setup.sh"]
     files["MD5SUMS"] = "".join(f"{md5(data).hexdigest()}  {name}\n" for name, data in sorted(files.items())).encode()
-    # Flare Drive's ReleasePackage expects LICENSE.md: the licence and its required notices go with every copy.
+    # The licence and its required notices go with every copy.
     files["LICENSE.md"] = (ROOT / "LICENSE.md").read_bytes()
-    # Flare Drive expects INSTALLATION.md too: the installation guide.
+    # The installation guide goes with every copy too.
     files["INSTALLATION.md"] = (ROOT / "docs/INSTALLATION.md").read_bytes()
     return files
 

@@ -45,7 +45,6 @@ def notes():
             pg.CHANGELOG.write_text(
                 "# Changelog\n\n"
                 "## [1.2.3-test.1] - 2026-12-25\n\n"
-                "<!-- Flare Drive:\nshort note\n-->\n\n"
                 "Action needed: do the thing.\n\n"
                 "### Added\n\n"
                 "- A change.\n\n"
@@ -58,7 +57,6 @@ def notes():
             body = pg.release_notes("1.2.3-test.1")
             check(body.startswith("Action needed: do the thing."), "version notes start at the text, not the date")
             check("2026-12-25" not in body, "version notes leave out the date")
-            check("short note" not in body, "version notes leave out the Flare Drive note")
             check("- A change." in body, "version notes keep the bullets")
             check(pg.release_notes("9.9.9") == "Still open.", "a missing version section uses Unreleased")
             pg.CHANGELOG.write_text("# Changelog\n\nNothing yet.\n", encoding="utf-8", newline="\n")
@@ -103,4 +101,4 @@ notes()
 archives()
 if failures:
     sys.exit(f"test_publish_github: {failures} failure(s)")
-print("PASS publish_github: notes skip the date and Flare Drive note, and a mismatched archive or checksum is refused")
+print("PASS publish_github: notes skip the date and link lines, and a mismatched archive or checksum is refused")

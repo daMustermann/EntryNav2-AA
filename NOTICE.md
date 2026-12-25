@@ -28,16 +28,16 @@ A few files hold data neither project wrote. They keep their own terms whatever 
 - `core/include/dhu_sdp.h`: the service description sent by Google's Desktop Head Unit.
 - `hmiapp/res/spinner/`: the waiting animation of Supra-iDrive6-Android-Auto.
 - `hmiapp/res/aa_row_icon_63x54.png`: Google's Android Auto icon, 2026 version (its partner brand site, via Wikimedia
-  Commons' "Android Auto icon (2026 update).png"), scaled to 54 px. Flare Drive shows the same icon. Android Auto is a
+  Commons' "Android Auto icon (2026 update).png"), scaled to 54 px. Android Auto is a
   trademark of Google LLC.
 - `tests/fixtures/gps_e7/LocationData.proto`: an unmodified file of [aasdk](https://github.com/opencardev/aasdk), under
   the GNU General Public License v3.0. It is read by one PC test and is not part of the programs.
-- `mini-aa/assets/licenses/` and `tools/aa-sound-switch/assets/licenses/`: licence texts for JSch (BSD-style)
-  and the ZXing core library (Apache License 2.0), which the Android apps bundle.
+- `mini-aa/assets/licenses/`: licence texts for JSch (BSD-style) and ZXing core library (Apache License 2.0),
+  which the Android app bundles.
 - `platform/kombi_graph_template.hpp` and the car readings of `tests/fixtures/`: bytes and outputs recorded on a BMW
   head unit, kept for interoperability and tests. See `tests/fixtures/README.md`.
 
 ## Release archives
 
-Flare Drive expects a `LICENSE.md` in each release archive. `tools/package_release.py` copies the repository's
-`LICENSE.md` there, so the licence and every required notice go with each copy of a build.
+Each release archive carries a `LICENSE.md`. `tools/package_release.py` copies the repository's `LICENSE.md` there, so
+the licence and every required notice go with each copy of a build.

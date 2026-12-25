@@ -37,19 +37,19 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Mini-AA: a German, step-by-step guide that updates Android Auto in an EntryNav2 head unit.
  *
- * The screen has four steps: connect to the car (QR code and Wi-Fi), enter the car password once, check and install
- * the newest EntryNav2-AA release (found on GitHub, or the archive built into the app), then restart the head unit.
+ * The screen guides the driver through connecting to the car (QR code and Wi-Fi), checking and installing the newest
+ * EntryNav2-AA release (found on GitHub, or the archive built into the app), then restarting the head unit. The root
+ * password is built in, and the sound over Wi-Fi screen turns the setting on or off.
  */
 public final class MainActivity extends Activity {
     private static final String ARCHIVE_ASSET = "update.tar";
     private static final String VERSION_ASSET = "update-version.txt";
     private static final String PREFS = "mini_aa";
+    private static final String DEFAULT_PASSWORD = "Entry0?Evo!1";
     private static final String STATE_STEP = "pending_step";
     private static final String STATE_PENDING_SSID = "pending_ssid";
     private static final String STATE_PENDING_WIFI_PASSWORD = "pending_wifi_password";
@@ -66,9 +66,8 @@ public final class MainActivity extends Activity {
     private static final int STEP_SOUND = 5;
     private static final int ACTION_UPDATE = 0;
     private static final int ACTION_SOUND = 1;
-
-    private static final Pattern INSTALLED_VERSION =
-            Pattern.compile("(?m)^\\s*installed:\\s+version\\s+(\\S+)");
+    private static final int REBOOT_AFTER_UPDATE = 1;
+    private static final int REBOOT_AFTER_SOUND = 2;
 
     private Ui ui;
     private ScrollView scroll;
@@ -87,7 +86,7 @@ public final class MainActivity extends Activity {
     private String host = "192.168.43.1";
     private int port = HeadUnit.DEFAULT_PORT;
     private String carSsid;
-    private String password = "";
+    private String password = DEFAULT_PASSWORD;
     private boolean savePassword = true;
     private boolean hasLink;
     private CarLink pendingLink;
@@ -123,6 +122,9 @@ public final class MainActivity extends Activity {
     private Button soundSave;
     private HeadUnit.SoundState currentSound;
     private boolean soundReady;
+    private boolean soundCanTurnOff;
+    private TextView restartStatus;
+    private LinearLayout restartButtons;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -142,7 +144,7 @@ public final class MainActivity extends Activity {
         savePassword = prefs.getBoolean("save_password", true);
         if (savePassword) {
             final String saved = SavedPassword.load(prefs);
-            if (saved != null) {
+            if (saved != null && !saved.trim().isEmpty()) {
                 password = saved;
             }
         }
@@ -184,7 +186,7 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if ((currentStep == STEP_UPDATE || currentStep == STEP_SOUND) && busy) {
+        if ((currentStep == STEP_UPDATE || currentStep == STEP_RESTART || currentStep == STEP_SOUND) && busy) {
             return;
         }
         if (currentStep == STEP_WELCOME) {
@@ -261,6 +263,9 @@ public final class MainActivity extends Activity {
         soundSave = null;
         currentSound = null;
         soundReady = false;
+        soundCanTurnOff = false;
+        restartStatus = null;
+        restartButtons = null;
     }
 
     private void showStep(int step) {
@@ -801,8 +806,8 @@ public final class MainActivity extends Activity {
         ui.add(content, saveHint, 2);
 
         final TextView info = messageCard(
-                "Woher habe ich das Passwort? Es ist das Passwort, das bei der Installation von Android Auto vergeben "
-                        + "wurde. Frag die Person, die Android Auto installiert hat.",
+                "Mini-AA hat das übliche Auto-Passwort schon eingetragen. Wenn dein Auto ein anderes Passwort hat, "
+                        + "ändere es hier.",
                 Ui.MUTED,
                 Ui.SOFT_GRAY,
                 Ui.BORDER);
@@ -1144,7 +1149,7 @@ public final class MainActivity extends Activity {
                     return;
                 }
                 warning[0] = rememberPassword(save, usePassword);
-                final String installed = installedVersion(status.output);
+                final String installed = HeadUnit.installedVersion(status.output);
                 if (installed != null
                         && ReleaseVersion.isValid(installed)
                         && ReleaseVersion.isValid(targetVersion)
@@ -1260,11 +1265,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private static String installedVersion(String output) {
-        final Matcher matcher = INSTALLED_VERSION.matcher(output == null ? "" : output);
-        return matcher.find() ? matcher.group(1) : null;
-    }
-
     // ---- optional: sound over Wi-Fi ---------------------------------------------------------------------------------
 
     private void buildSound() {
@@ -1355,6 +1355,8 @@ public final class MainActivity extends Activity {
         busy = false;
         soundReady = true;
         currentSound = state;
+        final boolean supportsOff = AudioWifiSetting.supportsOff(state.installedVersion);
+        soundCanTurnOff = supportsOff;
         if (soundSwitch != null) {
             soundSwitch.setChecked(state.enabled);
         }
@@ -1363,10 +1365,30 @@ public final class MainActivity extends Activity {
                 ? "\nDie Datei select-bt-audio wählt Bluetooth."
                 : "";
         final String text = warning == null || warning.isEmpty() ? base + extra : base + extra + "\n" + warning;
-        setSoundStatus(text, Ui.OK);
         clearSoundButtons();
-        soundSave = addSoundButton("Einstellung speichern", true, this::saveSoundSetting);
+        if (state.enabled && !supportsOff) {
+            final String version = ReleaseVersion.isValid(state.installedVersion)
+                    ? "Version " + state.installedVersion
+                    : "eine alte Version";
+            final String old = "Verbunden. Dein Auto hat " + version
+                    + ". Mini-AA kann den Ton erst nach dem Update ausschalten.";
+            setSoundStatus(warning == null || warning.isEmpty() ? old : old + "\n" + warning, Ui.MUTED);
+            addSoundButton("Update prüfen", true, this::startSoundUpdate);
+            addSoundButton("Nochmal prüfen", false, this::startSoundFlow);
+        } else {
+            setSoundStatus(text, Ui.OK);
+            soundSave = addSoundButton("Einstellung speichern", true, this::saveSoundSetting);
+        }
         updateSoundControls();
+    }
+
+    private void startSoundUpdate() {
+        if (busy) {
+            return;
+        }
+        afterSetup = ACTION_UPDATE;
+        showStep(STEP_UPDATE);
+        startUpdateFlow();
     }
 
     private void saveSoundSetting() {
@@ -1403,23 +1425,32 @@ public final class MainActivity extends Activity {
                 }
                 final HeadUnit unit = new HeadUnit(CarNetwork.binder(network));
                 final HeadUnit.SoundState fresh = unit.readSound(useHost, usePort, usePassword);
+                if (!wanted && !AudioWifiSetting.supportsOff(fresh.installedVersion)) {
+                    if (isStale(run)) {
+                        return;
+                    }
+                    post(run, () -> showSoundError(Err.OLD_VERSION, requiredSsid));
+                    return;
+                }
                 final String content = AudioWifiSetting.withEnabled(fresh.content, wanted);
                 unit.writeSound(useHost, usePort, usePassword, content);
                 if (isStale(run)) {
                     return;
                 }
                 final HeadUnit.SoundState updated =
-                        new HeadUnit.SoundState(true, content, fresh.selectBtExists, wanted);
+                        new HeadUnit.SoundState(true, content, fresh.selectBtExists, wanted, fresh.installedVersion);
                 post(run, () -> {
                     busy = false;
                     soundReady = true;
                     currentSound = updated;
+                    soundCanTurnOff = AudioWifiSetting.supportsOff(fresh.installedVersion);
                     if (soundSwitch != null) {
                         soundSwitch.setChecked(wanted);
                     }
                     setSoundStatus("Gespeichert. Starte das Auto neu, damit die Änderung wirkt.", Ui.OK);
                     clearSoundButtons();
-                    addSoundButton("Fertig", true, () -> {
+                    addSoundButton("Auto neu starten", true, () -> startReboot(REBOOT_AFTER_SOUND));
+                    addSoundButton("Fertig", false, () -> {
                         afterSetup = ACTION_UPDATE;
                         showStep(STEP_WELCOME);
                     });
@@ -1438,12 +1469,20 @@ public final class MainActivity extends Activity {
     private void showSoundError(Err kind, String ssid) {
         busy = false;
         soundReady = false;
+        soundCanTurnOff = false;
         currentSound = null;
         if (soundSwitch != null) {
             soundSwitch.setEnabled(false);
         }
         clearSoundButtons();
         switch (kind) {
+            case OLD_VERSION:
+                setSoundStatus(
+                        "Dein Auto hat eine zu alte Version. Tippe auf „Update prüfen“ und schalte den Ton danach aus.",
+                        Ui.ERROR);
+                addSoundButton("Update prüfen", true, this::startSoundUpdate);
+                addSoundButton("Nochmal prüfen", false, this::startSoundFlow);
+                break;
             case PASSWORD:
                 setSoundStatus("Das Auto-Passwort ist nicht richtig.", Ui.ERROR);
                 addSoundButton("Nochmal versuchen", true, this::startSoundFlow);
@@ -1510,8 +1549,9 @@ public final class MainActivity extends Activity {
             return;
         }
         final boolean ready = !busy && soundReady && currentSound != null;
-        soundSwitch.setEnabled(ready);
-        final boolean changed = ready && soundSave != null && soundSwitch.isChecked() != currentSound.enabled;
+        final boolean canChange = ready && (soundCanTurnOff || !currentSound.enabled);
+        soundSwitch.setEnabled(canChange);
+        final boolean changed = canChange && soundSave != null && soundSwitch.isChecked() != currentSound.enabled;
         if (soundSave != null) {
             soundSave.setEnabled(changed);
             soundSave.setAlpha(changed ? 1f : 0.4f);
@@ -1533,19 +1573,149 @@ public final class MainActivity extends Activity {
         final TextView how = ui.text("So startest du das Auto neu:", 16, Ui.TEXT, true);
         ui.add(content, how, 20);
         addStepsCard(
-                "Halte den Ein-/Aus-Knopf am Radio etwa 30 Sekunden gedrückt. Das ist der Lautstärkeregler.",
-                "Warte, bis der Bildschirm schwarz wird.",
-                "Warte, bis der Bildschirm wieder an ist. Dann ist das Update fertig.");
+                "Tippe unten auf „Auto neu starten“. Mini-AA sendet den Befehl an das Auto.",
+                "Warte, bis der Bildschirm schwarz wird und wieder an ist. Dann ist das Update fertig.",
+                "Wenn das nicht klappt: Halte den Ein-/Aus-Knopf am Radio etwa 30 Sekunden gedrückt, bis der "
+                        + "Bildschirm schwarz wird.");
+        restartStatus = messageCard("", Ui.MUTED, Ui.SOFT_GRAY, Ui.BORDER);
+        restartStatus.setVisibility(View.GONE);
+        ui.add(content, restartStatus, 14);
+        restartButtons = ui.column();
+        ui.add(content, restartButtons, 6);
+        setRestartButtons(false);
         final TextView note = messageCard(
-                "Du kannst das Handy jetzt vom Auto trennen.", Ui.MUTED, Ui.SOFT_GRAY, Ui.BORDER);
+                "Du kannst das Handy danach vom Auto trennen.", Ui.MUTED, Ui.SOFT_GRAY, Ui.BORDER);
         note.setTextSize(14);
         ui.add(content, note, 14);
+    }
+
+    private void setRestartButtons(boolean retry) {
+        if (restartButtons == null) {
+            return;
+        }
+        restartButtons.removeAllViews();
+        final Button auto = ui.primary(retry ? "Nochmal versuchen" : "Auto neu starten");
+        auto.setOnClickListener(v -> startReboot(REBOOT_AFTER_UPDATE));
+        addRestartButton(auto);
+        final Button done = ui.secondary("Fertig");
+        done.setOnClickListener(v -> {
+            busy = false;
+            showStep(STEP_WELCOME);
+        });
+        addRestartButton(done);
+    }
+
+    private void addRestartButton(Button button) {
+        if (restartButtons == null) {
+            return;
+        }
+        final LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = ui.dp(10);
+        restartButtons.addView(button, params);
+    }
+
+    private void setRestartStatus(String text, int color) {
+        if (restartStatus == null) {
+            return;
+        }
+        restartStatus.setText(text);
+        restartStatus.setTextColor(color);
+        restartStatus.setVisibility(View.VISIBLE);
+    }
+
+    private void startReboot(int target) {
+        if (busy) {
+            return;
+        }
+        if (host == null || host.trim().isEmpty()) {
+            showStep(STEP_SCAN);
+            return;
+        }
+        busy = true;
+        final int run = ++runId;
+        final String useHost = host.trim();
+        final int usePort = port;
+        final String usePassword = password;
+        final String requiredSsid = carSsid;
+        final Context app = getApplicationContext();
+        if (target == REBOOT_AFTER_SOUND) {
+            setSoundStatus("Neustart wird gesendet …", Ui.MUTED);
+            clearSoundButtons();
+            updateSoundControls();
+        } else {
+            setRestartStatus("Neustart wird gesendet …", Ui.MUTED);
+            if (restartButtons != null) {
+                restartButtons.removeAllViews();
+            }
+        }
+        io.execute(() -> {
+            try {
+                final Network network = CarNetwork.awaitOnLink(app, useHost, requiredSsid != null ? 15000 : 0);
+                if (isStale(run)) {
+                    return;
+                }
+                if (network == null && requiredSsid != null) {
+                    post(run, () -> onRebootFailed(target));
+                    return;
+                }
+                new HeadUnit(CarNetwork.binder(network)).reboot(useHost, usePort, usePassword);
+                if (isStale(run)) {
+                    return;
+                }
+                post(run, () -> onRebootDone(target));
+            } catch (Exception e) {
+                if (isStale(run)) {
+                    return;
+                }
+                post(run, () -> onRebootFailed(target));
+            }
+        });
+    }
+
+    private void onRebootDone(int target) {
+        busy = false;
+        if (target == REBOOT_AFTER_SOUND) {
+            setSoundStatus(
+                    "Gespeichert. Das Auto startet neu. Warte, bis der Bildschirm wieder an ist.", Ui.OK);
+            clearSoundButtons();
+            addSoundButton("Fertig", true, () -> {
+                afterSetup = ACTION_UPDATE;
+                showStep(STEP_WELCOME);
+            });
+            updateSoundControls();
+            return;
+        }
+        if (currentStep != STEP_RESTART || restartButtons == null) {
+            return;
+        }
+        setRestartStatus("Das Auto startet neu. Warte, bis der Bildschirm wieder an ist.", Ui.OK);
+        restartButtons.removeAllViews();
         final Button done = ui.primary("Fertig");
         done.setOnClickListener(v -> {
             busy = false;
             showStep(STEP_WELCOME);
         });
-        ui.add(content, done, 22);
+        addRestartButton(done);
+    }
+
+    private void onRebootFailed(int target) {
+        busy = false;
+        final String message = "Neustart hat nicht geklappt. Halte den Ein-/Aus-Knopf am Radio etwa 30 Sekunden "
+                + "gedrückt, bis der Bildschirm schwarz wird.";
+        if (target == REBOOT_AFTER_SOUND) {
+            setSoundStatus(message, Ui.ERROR);
+            clearSoundButtons();
+            addSoundButton("Nochmal versuchen", true, () -> startReboot(REBOOT_AFTER_SOUND));
+            addSoundButton("Fertig", false, () -> {
+                afterSetup = ACTION_UPDATE;
+                showStep(STEP_WELCOME);
+            });
+            updateSoundControls();
+            return;
+        }
+        setRestartStatus(message, Ui.ERROR);
+        setRestartButtons(true);
     }
 
     // ---- GitHub release check and bundled archive ---------------------------------------------------------------------
@@ -1673,6 +1843,7 @@ public final class MainActivity extends Activity {
         RESTART_NEEDED,
         DOWNLOAD,
         STORAGE,
+        OLD_VERSION,
         OTHER;
 
         static Err fromOutput(String output) {

@@ -68,6 +68,17 @@ def run(channel, command):
             text = text.replace("/tmp/mini-aa-update.tar", os.path.join(test_dir, "upload.tar"))
             text = text.replace("/tmp/mini-aa-update", os.path.join(test_dir, "unpack"))
             text = text.replace("/opt/aa/setup.sh", os.path.join(test_dir, "installed-setup.sh"))
+        if text.strip() == "reboot":
+            if test_dir and os.path.exists(os.path.join(test_dir, "reboot-refuse")):
+                channel.sendall_stderr(b"reboot: permission denied\n")
+                channel.send_exit_status(1)
+                return
+            # Simulate the link drop of a restart, without restarting the test machine.
+            if test_dir:
+                with open(os.path.join(test_dir, "reboot-called"), "w", encoding="utf-8") as marker:
+                    marker.write("1\n")
+            channel.close()
+            return
         if "cat >" in text:
             code, out, err = run_upload(channel, text)
         else:
@@ -85,12 +96,14 @@ def run(channel, command):
         channel.send_exit_status(code)
     except Exception as exc:  # noqa: BLE001 - test server
         try:
-            channel.sendall_stderr(f"server error: {exc}\n".encode())
-            channel.send_exit_status(1)
+            if not channel.closed:
+                channel.sendall_stderr(f"server error: {exc}\n".encode())
+                channel.send_exit_status(1)
         except Exception:  # noqa: BLE001 - test server
             pass
     finally:
-        channel.close()
+        if not channel.closed:
+            channel.close()
 
 
 def handle(sock):

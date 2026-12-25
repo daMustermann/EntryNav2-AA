@@ -6,7 +6,7 @@
 
 The steps: the ARM build against the car's libraries (programs, iDrive app, ARM tests), the ARM tests under QEMU
 (tests/run_qemu.py), then the checks of the programs a release ships (tools/verify_binary.py, verify_wireless.py).
-publish_release.py runs the same, then packages. On Linux they run here, through toolchain/tc.sh; elsewhere in Docker:
+Run the same checks before packaging a release. On Linux they run here, through toolchain/tc.sh; elsewhere in Docker:
 the build image, and an image with qemu-arm and the ARM binutils (QEMU_IMAGE). HU_ROOTFS gives the copy of the car's
 system: a folder or a Docker volume.
 """
@@ -35,7 +35,7 @@ def run_all(root, checks=CHECKS, clean=False):
     """The ARM build in root, then each check, each under QEMU with the car's libraries. Stops at the first failure.
 
     clean: `make clean` first, so that nothing built earlier in root (other flags, an older Makefile) is reused. The
-    objects are git-ignored, so a clean `git status` says nothing about them; publish_release.py ships this build.
+    objects are git-ignored, so a clean `git status` says nothing about them; do not ship this build.
     """
     if sys.platform.startswith("linux"):
         if clean:

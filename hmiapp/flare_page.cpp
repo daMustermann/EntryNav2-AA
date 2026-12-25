@@ -1,5 +1,5 @@
 // Copyright (c) 2026 CallMeLewis
-// The Flare Drive row, PIN screen and QR code page (flare_page.hpp).
+// The car row, PIN screen and QR code page (flare_page.hpp).
 //
 // The speller's OK (resultAction) sends the whole PIN as a string, in the action's parameter map (onPinOkMap); the HMI
 // then copies it into the result model, which is emptied straight away so the PIN does not stay in iDrive's memory.

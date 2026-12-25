@@ -30,12 +30,15 @@ a new app build.
 
 1. Park the car and open Mini-AA. The app checks GitHub and downloads the new release over mobile data.
 2. In iDrive, open *Media*, *Android Auto*, *Mini-AA* and scan the QR code with the app.
-3. Enter the head unit's root password. The app can save it encrypted on the phone.
+3. Mini-AA connects to the head unit over SSH with the built-in root password. If your car has another password, tap
+   *Passwort ändern*.
 4. Tap the install button. The app copies the release over SSH and runs `setup.sh install`.
-5. Restart the head unit: hold the on/off knob on the radio for about 30 seconds. The app shows how.
+5. Tap *Auto neu starten*. If that fails, hold the on/off knob on the radio for about 30 seconds until the screen
+   turns black.
 
 The app carries one release archive inside it. If GitHub is not reachable, it installs that archive instead. On the
-start screen, *Ton über WLAN einstellen* turns sound over Wi-Fi on or off without SSH. The
+start screen, *Ton über WLAN einstellen* turns sound over Wi-Fi on or off without SSH. On a car that runs 0.1.9 or
+older, Mini-AA asks you to update first because those versions ignore the `off` line. The
 [installation guide](docs/INSTALLATION.md#updating) describes each screen, the manual fallback and the restart checks,
 and the [CHANGELOG](CHANGELOG.md) lists what changed in each release.
 
@@ -64,8 +67,8 @@ to match.
 <details>
 <summary><b>Installing by hand</b></summary>
 
-You need an ENET cable, a PC with an SSH client and the head unit's root password. EntryNav2-AA doesn't come with the
-password.
+You need an ENET cable, a PC with an SSH client and the head unit's root password. Mini-AA has the default root
+password built in; for the manual steps, enter your car's password.
 
 1. Back up the car's system with `tools/backup_headunit.sh`. It only reads.
 2. Copy `artifacts/entrynav2-aa-<version>-armhf.tar` to the head unit's `/tmp` and unpack it.
@@ -110,7 +113,7 @@ then runs over that Wi-Fi and fills iDrive's screen.
 ### Experimental, off until you switch it on
 
 Each one is a file in `/var/local/data/AA` on the head unit. The [settings guide](docs/MAINTENANCE.md) lists every
-file, and how to turn on the logs. Flare Drive's switches still write the same files.
+file, and how to turn on the logs.
 
 | Feature | File |
 |---|---|

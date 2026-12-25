@@ -149,8 +149,8 @@ the same session over USB.
   `utf16.hpp` write the song title, artist and album from `/tmp/aa-entrynav-track` into CarPlay's AuxIn proxy, and
   `cover_art` loads `/tmp/aa-entrynav-cover` as a bitmap for iDrive's Media tile.
 - **The car's own details.** `car_coding` reads the series and the driver's side from iDrive's coding, and
-  `car_signals` takes the VIN's serial number from the car's data. `car_identity.hpp` turns them into vehicle file lines, which the app
-  writes to `/tmp/aa-entrynav-car` for Flare Drive to offer. The app never writes the `vehicle` file itself.
+  `car_signals` takes the VIN's serial number from the car's data. `car_identity.hpp` turns them into vehicle file lines,
+  which the app writes to `/tmp/aa-entrynav-car`. The app never writes the `vehicle` file itself.
 - **The Mini-AA page.** `flare_page` asks for the PIN with iDrive's speller, then shows the QR code. `pin_lock.hpp`
   and `sha256.hpp` keep a salted hash of the PIN and the lockout after wrong tries. `flare_link.hpp` builds the link
   from `ap.conf`, `qr_code` encodes it, and `qr_png` writes the PNG iDrive displays. None of these use a library.
@@ -163,15 +163,16 @@ the same session over USB.
 
 - **On the car.** `evo_trial.cpp` is the supervisor. `setup.sh` checks, installs, reports, tidies and uninstalls, and
   it is the only thing that writes to the system ([what it guarantees](INSTALLATION.md#how-setupsh-protects-the-head-unit)).
-- **Android apps.** `mini-aa/` updates Android Auto and changes the `audio-wifi` line over SSH. The standalone
-  `aa-sound-switch/` app writes the same line. The companion app shows
-  each update step in German with pictures. `UpdateClient` reads the GitHub releases of `daMustermann/EntryNav2-AA`,
-  picks the highest version with an armhf archive, downloads it over mobile data and checks its SHA-256 before
-  installing; `MiniJson` and `ReleaseVersion` are self-contained so the app has no JSON library. `MainActivity` runs
-  the steps: scan the car's QR code with ZXing, save the car's Wi-Fi with Android's add-network dialog, enter the root
-  password, then let `HeadUnit` copy the archive to `/tmp/mini-aa-update.tar` over SSH bound to that Wi-Fi and run
-  `setup.sh`. `SavedPassword` keeps the password encrypted in Android Keystore. The app builds with its own
-  `build.sh`, the Android SDK, JSch and ZXing.
+- **Android app.** `mini-aa/` updates Android Auto, changes the `audio-wifi` line and restarts the head unit over
+  SSH. It shows each update step in German with pictures. `UpdateClient` reads the GitHub releases of
+  `daMustermann/EntryNav2-AA`, picks the highest version with an armhf archive, downloads it over mobile data and
+  checks its SHA-256 before installing; `MiniJson` and `ReleaseVersion` are self-contained so the app has no JSON
+  library. `MainActivity` runs the steps: scan the car's QR code with ZXing, save the car's Wi-Fi with Android's
+  add-network dialog, then let `HeadUnit` copy the archive to `/tmp/mini-aa-update.tar` over SSH bound to that Wi-Fi
+  and run `setup.sh`. The root password is built in; if a car has another one, the password screen changes it and
+  `SavedPassword` keeps it encrypted in Android Keystore. `AudioWifiSetting` writes the sound setting, and `HeadUnit`
+  reads the installed version so Mini-AA asks for an update before it turns sound off on releases older than
+  0.1.10-test.1. The app builds with its own `build.sh`, the Android SDK, JSch and ZXing.
 - **Developer tools for the car**, built by `make dev-tools` and run by hand from `/tmp`, never installed:
   `evo_check.cpp` (Bluetooth and network), `evo_capture.cpp` (records SOME/IP), `evo_sound.cpp` (sound outputs),
   `evo_usb.cpp` (the cable link one step at a time) and `evo_mfl.cpp` (what each steering wheel button sends).
@@ -180,9 +181,8 @@ the same session over USB.
   real session against a phone's head unit server over `adb`, with no car at all.
 - **Releases.** `package_release.py` builds the archive `entrynav2-aa-<version>-armhf.tar`
   ([installation](INSTALLATION.md)). `publish_github.py` creates the GitHub release that Mini-AA reads, with the
-  archive, its `.sha256` and the CHANGELOG notes. `publish_release.py` also sends a release to Flare Drive's plugin
-  catalog (through Flare Drive's `flare-publish`) and to GitHub. `release_version.py` defines which version numbers
-  are accepted and their order.
+  archive, its `.sha256` and the CHANGELOG notes. `release_version.py` defines which version numbers are accepted and
+  their order.
 - **Checks.** `verify_arm.py` builds the ARM programs and runs everything that needs the copy of the car's system.
   `verify_binary.py` and `verify_wireless.py` check the ARM programs against the car's libraries and the approved
   fingerprints. `verify_repo.py` checks that nothing private or compiled reaches git, `verify_core.py` checks file

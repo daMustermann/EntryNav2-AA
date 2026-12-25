@@ -1,13 +1,13 @@
 # USB recovery and steering-wheel media controls
 
-Status: USB cooldown implemented, 17 November 2026. Wheel decoding and native player integration await a car capture.
-The diagnostic tool now includes the roller's reads; [capture steps](wheel-media-capture.md) are ready for the next
-car session.
+Status: USB cooldown implemented, 17 November 2026. The steering-wheel roller skip, the cluster player and the track
+title are implemented and tested on PC only. Car validation and any dedicated next/previous buttons await a car
+capture. The diagnostic tool includes the roller's reads; [capture steps](wheel-media-capture.md) are ready for the
+next car session.
 
-The car is unavailable for capture in this session. Media forwarding and source activation are therefore pending,
-not implemented. Local library inspection confirms separate roller functions 0xC30 and 0xC31, which the previous
-diagnostic tool did not query. Native CarPlay has an entertainment player in addition to its audio route; selecting
-it for AA has not been validated and is not part of the implemented changes.
+The rest of this file keeps the original plan for reference. Local library inspection confirmed separate roller
+functions 0xC30 and 0xC31, which the earlier diagnostic tool did not query. Native CarPlay has an entertainment player
+in addition to its audio route; selecting it for AA has not been validated.
 
 ## Implementation and validation record
 

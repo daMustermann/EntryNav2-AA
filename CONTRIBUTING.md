@@ -21,13 +21,14 @@ git config core.hooksPath .githooks
 ```
 
 The pre-push hook runs `tools/verify_repo.py`, which reads every file of every commit you push straight from git. It
-looks for the car's root password if `.secrets/hu-password.txt` holds it, and for Flare Drive's release signing key if
-`~/.flare-drive/release-signing-key` exists. When one of them is missing, it says so and runs the other checks. On a
-push to `main` or a `release/*` branch, the hook also runs `tools/verify_arm.py` on each pushed commit.
+looks for the car's root password if `.secrets/hu-password.txt` holds a password different from the built-in default in
+Mini-AA. When that file is missing or holds the default, it says so and runs the other checks. On a push to `main` or a
+`release/*` branch, the hook also runs `tools/verify_arm.py` on each pushed commit.
 
 `.gitignore` works as an allow list, so a new file stays out of git until it is listed there. These never go in:
 
-- the car's root password, which lives in `.secrets/` on your PC only
+- the car's root password, unless it is the default built into Mini-AA; a different password lives in `.secrets/` on
+  your PC only
 - compiled programs
 - BMW files: the backup of the car's system, its libraries, logs and captures. Tests that need them read
   `~/entrynav2/rootfs`, outside the repository. The short car recordings in `tests/fixtures/` are the one exception,
@@ -51,7 +52,7 @@ A change must keep all of these true:
 - Any new traffic EntryNav2-AA sends on the car's network goes in the CHANGELOG and the installation guide.
 - Settings come from constants, command-line arguments and the switch files in `/var/local/data/AA`. Environment
   variables set nothing. Prefer automatic behaviour over new setting files, never gate a user feature behind a
-  diagnostic flag or multiple files, and give every user-facing setting a control in Flare Drive.
+  diagnostic flag or multiple files, and give every user-facing setting a control in Mini-AA.
 - Leave `vehicleId` in `core/sdr_builder.cpp` alone. The phone files its settings for the car under that value. A car
   that needs its own ID gets it from the `id=` line of the `vehicle` file. `tests/test_sdr_g20.cpp` pins the bytes the
   phone receives.
@@ -111,20 +112,13 @@ A file that holds entry-aad's code keeps its original header, `Copyright (c) 202
 
 ## Releasing
 
-1. Write the release's notes under `## [Unreleased]` in `CHANGELOG.md`, Flare Drive note included, as
-   [docs/release-notes.md](docs/release-notes.md) describes.
-2. Run `tools/publish_release.py prepare X.Y.Z "<summary>"`. It turns the Unreleased part into the version's section,
-   dated today and linked to the `vX.Y.Z` tag, and commits it with `VERSION` as `Release X.Y.Z: <summary>`. `preview`
-   shows the Flare Drive note and the GitHub Release's text.
-3. Push the commit. The pre-push hook builds it for ARM and runs the QEMU tests. Wait for CI to pass as well.
-4. The same day, run `tools/publish_release.py publish`. It builds and tests the commit again, then sends it with its
-   note to Flare Drive's plugin catalog through `flare-publish`, which also updates the release list older Flare Drive
-   versions read. It also tags it `vX.Y.Z` and creates a GitHub Release with the archive, its `.sha256` and the text
-   from the CHANGELOG section. It changes nothing in the repository, so there is nothing to commit afterwards.
-   `flare-publish` is in Flare Drive's repo, which must be cloned beside this one (or set `FLARE_DRIVE_REPO`), and
-   needs the publishing service token on this PC. Flare Drive's `docs/publishing.md` describes the process.
-5. To publish for Mini-AA alone, run `tools/publish_github.py` after `tools/package_release.py`. It needs the `gh` CLI
-   signed in to GitHub and the repository `daMustermann/EntryNav2-AA` pushed to GitHub. It takes the notes from the
-   version's CHANGELOG section, or from `[Unreleased]` when that section does not exist yet. Mini-AA checks that release on its next start and needs no new app build for a new Android
-   Auto release. Build the app with `bash mini-aa/build.sh` when the app changes or the bundled archive should
-   change.
+1. Raise `VERSION` and write the release's notes under `## [Unreleased]` in `CHANGELOG.md`, as
+   [docs/release-notes.md](docs/release-notes.md) describes. Move them into a dated `## [X.Y.Z] - YYYY-MM-DD` section
+   with its `[X.Y.Z]` link before publishing; the release commit is `Release X.Y.Z: <summary>`.
+2. Run `tools/verify_arm.py`, then `tools/package_release.py` to build the archive and its `.sha256`.
+3. Push the release commit. The pre-push hook builds it for ARM and runs the QEMU tests. Wait for CI to pass as well.
+4. Run `tools/publish_github.py`. It needs the `gh` CLI signed in to GitHub and the repository
+   `daMustermann/EntryNav2-AA` pushed to GitHub. It creates the GitHub Release with the archive, its `.sha256` and
+   the notes from the version's CHANGELOG section, or from `[Unreleased]` when that section does not exist yet.
+   Mini-AA checks that release on its next start and needs no new app build for a new Android Auto release.
+5. Build the app with `bash mini-aa/build.sh` when the app changes or the bundled archive should change.

@@ -7,16 +7,9 @@ Each version links to the commit or tag its archive was built from.
 
 ## [0.1.10-test.1] - 2026-12-25
 
-<!-- Flare Drive:
-Action needed: sound over Wi-Fi is now the default. To use Bluetooth audio instead, turn it off in Mini-AA or the AA
-Sound Switch app. Android Auto now starts your phone's Assistant from the steering-wheel voice button, keeps its
-buttons clear on MINI round screens, and Mini-AA updates it from your phone.
--->
-
-Action needed: sound over Wi-Fi is now on by default, and Flare Drive's off position no longer turns it off because it
-deletes the file. If you want Bluetooth audio, turn it off in Mini-AA under *Ton über WLAN* or in the AA Sound Switch
-app in `tools/aa-sound-switch/`, then restart the head unit. By hand, write `off` on a line in
-`/var/local/data/AA/audio-wifi`. Flare Drive's on position still works.
+Action needed: sound over Wi-Fi is now on by default. To use Bluetooth audio instead, turn it off in Mini-AA under
+*Ton über WLAN*, or write `off` on a line in `/var/local/data/AA/audio-wifi`, then restart the head unit. On a car
+that still runs 0.1.9 or older, update first.
 
 ### Added
 
@@ -32,10 +25,11 @@ app in `tools/aa-sound-switch/`, then restart the head unit. By hand, write `off
   built as `artifacts/mini-aa-1.0.apk`. It checks GitHub for the newest EntryNav2-AA release, downloads it over mobile
   data, checks its SHA-256 and installs it on the car over the car's Wi-Fi. A new Android Auto release does not need a
   new app build. Each screen shows what is happening and what to do next: scan the QR code under *Media*, *Android
-  Auto*, *Mini-AA* in iDrive, save the car's Wi-Fi, enter the root password, install, then restart the head unit by
-  holding the on/off knob on the radio for about 30 seconds. The app can save the root password encrypted on the
-  phone. The address can be entered by hand for an ENET cable, and the bundled archive covers offline use. The start
-  screen's *Ton über WLAN* switch turns sound over Wi-Fi on or off without SSH
+  Auto*, *Mini-AA* in iDrive, save the car's Wi-Fi, install, then tap *Auto neu starten* or hold the on/off knob on
+  the radio for about 30 seconds. The root password is built in and can be changed on the password screen; the app
+  can save a changed password encrypted on the phone. The address can be entered by hand for an ENET cable, and the
+  bundled archive covers offline use. The start screen's *Ton über WLAN* screen turns sound over Wi-Fi on or off
+  without SSH, and asks for an update first on cars that still run 0.1.9 or older
   ([updating](docs/INSTALLATION.md#updating)).
 
 ### Changed
@@ -44,12 +38,11 @@ app in `tools/aa-sound-switch/`, then restart the head unit. By hand, write `off
   Mini-AA (`dev.entrynav2.miniaa`) and replaces AA Updater. The iDrive menu, help page, error messages and QR page
   show German, and the QR page is named *Mini-AA*; English and French stay available for those iDrive languages, and
   other languages show German. The release archive is now `entrynav2-aa-<version>-armhf.tar`. Existing installations
-  update in place, and the QR link keeps the `flaredrive://car` scheme. `tools/publish_github.py` publishes the
-  archive for Mini-AA.
+  update in place, and the QR link keeps its existing link scheme. `tools/publish_github.py` publishes the archive
+  for Mini-AA.
 - **Sound through Android Auto is on by default.** The `audio-wifi` file tunes it; a line `off` in the file uses
-  Bluetooth instead, and `select-bt-audio` does the same when the file does not exist. Flare Drive's switch still
-  turns it on, but its off position deletes the file and leaves sound over Wi-Fi on; use the `off` line, Mini-AA's
-  *Ton über WLAN* switch or the AA Sound Switch app until Flare Drive writes it.
+  Bluetooth instead, and `select-bt-audio` does the same when the file does not exist. Mini-AA's *Ton über WLAN*
+  screen changes it without SSH.
 - **Sound over Wi-Fi falls back to Bluetooth when the car does not take it.** When the car does not take the audio
   route or the output does not open within 15 seconds while Android Auto is on screen, the service gives the route
   back, tells the phone its sound is lost, and the iDrive app switches iDrive's source to Bluetooth audio; the next
@@ -85,12 +78,6 @@ app in `tools/aa-sound-switch/`, then restart the head unit. By hand, write `off
   MINI screens of this size too. The picture is not stretched.
 
 ## [0.1.9] - 2026-12-11
-
-<!-- Flare Drive:
-Android Auto now fits more screen sizes, plays cleaner music with Sound through Android Auto, and brings sound back on
-its own after a car restart. The car's Wi-Fi turns off power saving and 802.11n to cut wireless stutters, and this
-release fixes broken streams, black screens after reversing, touchscreen swipes, and wireless Bluetooth reconnects.
--->
 
 Android Auto now fits more screen sizes, plays cleaner music with Sound through Android Auto, brings sound back after
 you turn the car off and on, and turns off Wi-Fi power saving and 802.11n to cut wireless stutters. This release also
@@ -147,13 +134,6 @@ logging. The service, the supervisor and the iDrive app change.
 
 ## [0.1.8] - 2026-11-23
 
-<!-- Flare Drive:
-With Sound through Android Auto, the instrument cluster and Media/Radio tile now show the song and album art, music
-plays through short pauses, and the steering-wheel roller skips tracks. Phones on Wi-Fi reconnect after a drop, Android
-Auto waits for the reverse camera to close, the volume pill stays closed until you change it, and a broken picture
-mends sooner.
--->
-
 Music played through Android Auto now shows the song and album art in the cluster and on the Media/Radio tile, keeps
 playing through short pauses, and skips tracks with the steering-wheel roller. Phones on Wi-Fi reconnect after a drop,
 Android Auto waits for the reverse camera to close, the volume pill stays closed until you change the volume, and a
@@ -162,7 +142,7 @@ broken picture mends sooner. The service and the iDrive app change.
 ### Added
 
 - **The instrument cluster and iDrive's Media/Radio tile show the current song and album art while music plays through
-  Android Auto.** With Sound through Android Auto turned on in Flare Drive (or the `audio-wifi` file in place), the
+  Android Auto.** With the `audio-wifi` file in place, the
   cluster shows its media menu with the song title instead of "no active entertainment source", and iDrive's main menu
   Media/Radio tile shows the song, artist, album and album art instead of "Unknown artist / Unknown track". This starts
   from the next head-unit restart after turning Sound through Android Auto on.
@@ -195,11 +175,6 @@ broken picture mends sooner. The service and the iDrive app change.
 
 ## [0.1.7] - 2026-11-18
 
-<!-- Flare Drive:
-With sound over Wi-Fi, the MEDIA button now brings Android Auto back on its media app. A phone on the cable gets a
-few seconds to finish its old session before it reconnects.
--->
-
 MEDIA brings Android Auto back while its sound plays over Wi-Fi, and phones on the cable reconnect more calmly. The
 service and the iDrive app change.
 
@@ -224,29 +199,21 @@ service and the iDrive app change.
 
 ## [0.1.6] - 2026-11-17
 
-<!-- Flare Drive:
-Announcements over Wi-Fi now turn the radio down instead of stopping it. Your phone can show the car as "1 Series
-(F20)", and Fill in from the car in Flare Drive 2.1.6 sets its details for you. On the cable, Android Auto's
-first-time prompt on the phone can now be accepted, and a frozen picture now reconnects by itself.
--->
-
 Announcements that lower the radio instead of stopping it, the car's series and details on the phone, first-time
 setup over the cable, and fixes for a frozen picture, the car's GPS speed, the volume pill and the cluster's arrows.
 The service and the iDrive app change.
 
 ### Added
 
-- **The phone can show the car's series.** Set it under Vehicle in Flare Drive 2.1.5, or with a `series=F20` line in
-  the `vehicle` file, and the phone shows "1 Series (F20)", or "M140i (F20)" when the model is M140i. MINIs,
+- **The phone can show the car's series.** Set it with a `series=F20` line in the `vehicle` file, and the phone
+  shows "1 Series (F20)", or "M140i (F20)" when the model is M140i. MINIs,
   Rolls-Royces and the Toyota Supra show their own make. Every series code iDrive knows is covered.
-- **Right-hand drive and diesel cars can say so.** Set them under Vehicle in Flare Drive, or with a `side=right` or
-  `fuel=diesel` line in the `vehicle` file. Android Auto then knows the driver sits on the right, and Maps looks for
-  diesel at fuel stops.
-- **Flare Drive can fill in the car's details for you.** The iDrive app reads the car's series and driver's side from
-  iDrive and gives the car an ID made from its VIN, so a phone used in two cars keeps them apart. Fill in from the
-  car, under Vehicle in Flare Drive 2.1.6, puts them in. Nothing the phone is told changes until you choose. The fuel
-  isn't read, because iDrive's fuel setting is the one its navigation uses to find filling stations, often "all
-  fuels".
+- **Right-hand drive and diesel cars can say so.** Set them with a `side=right` or `fuel=diesel` line in the
+  `vehicle` file. Android Auto then knows the driver sits on the right, and Maps looks for diesel at fuel stops.
+- **The iDrive app can read the car's details.** It reads the car's series and driver's side from iDrive and gives the
+  car an ID made from its VIN, so a phone used in two cars keeps them apart. It writes the lines to
+  `/tmp/aa-entrynav-car`. The fuel isn't read, because iDrive's fuel setting is the one its navigation uses to find
+  filling stations, often "all fuels".
 
 ### Changed
 
@@ -282,18 +249,12 @@ The service and the iDrive app change.
 
 ## [0.1.5] - 2026-11-14
 
-<!-- Flare Drive:
-Android Auto's music can now come over Wi-Fi and play on the car's speakers, with the volume knob, like CarPlay's. The
-wireless picture is smoother, the cable gets a sharper one, and Bluetooth pairs and reconnects normally with the cable
-in. It also waits for iDrive before it shows and stays connected when your phone goes quiet.
--->
-
 Music over Wi-Fi on the car's speakers, a smoother wireless picture, a sharper one over the cable, and fixes for
 Bluetooth, My BMW and the wait for iDrive. The service, the supervisor, the iDrive app and the installer change.
 
 ### Added
 
-- **Music over Wi-Fi plays on the car's speakers.** With sound over Wi-Fi switched on in Flare Drive, Android Auto's
+- **Music over Wi-Fi plays on the car's speakers.** With sound over Wi-Fi on, Android Auto's
   music and announcements come over Wi-Fi instead of Bluetooth, and the car plays them as it plays CarPlay's: Android
   Auto asks the car for CarPlay's music route before it plays, and the volume knob sets the level. Calls stay on
   Bluetooth.
@@ -355,12 +316,6 @@ Bluetooth, My BMW and the wait for iDrive. The service, the supervisor, the iDri
 
 ## [0.1.4] - 2026-11-13
 
-<!-- Flare Drive:
-Connect Flare Drive by scanning a QR code in iDrive's Android Auto menu. Connecting over the USB cable is more
-reliable, tilting the controller left no longer closes Android Auto, and several picture, microphone and Bluetooth
-problems are fixed.
--->
-
 Connect your phone with a QR code in iDrive, more reliable connecting over the USB cable, and fixes for the picture,
 the microphone, Bluetooth, the instrument cluster and the controller. The service and the iDrive app change.
 
@@ -399,10 +354,6 @@ the microphone, Bluetooth, the instrument cluster and the controller. The servic
 
 ## [0.1.3] - 2026-11-12
 
-<!-- Flare Drive:
-Android Auto stays on screen when you change driving mode. Touches and the COM button no longer get stuck, and the picture no longer freezes after a video glitch.
--->
-
 Android Auto stays on screen when you change driving mode, and several fixes for touches, the COM button, the picture
 and BMW's USB music. The service, the supervisor and the iDrive app change.
 
@@ -425,10 +376,6 @@ and BMW's USB music. The service, the supervisor and the iDrive app change.
 
 ## [0.1.2] - 2026-11-12
 
-<!-- Flare Drive:
-Over a USB cable, Android Auto reconnects by itself if it drops right after starting. When wireless is off, its entry in iDrive's Media menu tells you to plug in your phone.
--->
-
 Two improvements for Android Auto over a USB cable. The service and the iDrive app change.
 
 ### Changed
@@ -443,10 +390,6 @@ Two improvements for Android Auto over a USB cable. The service and the iDrive a
 
 ## [0.1.1] - 2026-11-12
 
-<!-- Flare Drive:
-Android Auto's entry in the iDrive menu now shows the colour Android Auto logo.
--->
-
 The colour Android Auto logo in iDrive. Only the iDrive app's images (`AAEntryNav_ALL_Images.zip`) change.
 
 ### Changed
@@ -455,10 +398,6 @@ The colour Android Auto logo in iDrive. Only the iDrive app's images (`AAEntryNa
   button on its page, show the colour Android Auto logo instead of a white outline.
 
 ## [0.1.0] - 2026-11-12
-
-<!-- Flare Drive:
-Action needed: restart the head unit after installing, or Android Auto will not start. Android Auto starts every time, and it no longer appears over the reversing camera.
--->
 
 Action needed: restart the head unit after installing. Android Auto won't start until it has.
 

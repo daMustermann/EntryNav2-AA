@@ -1,5 +1,5 @@
 // Copyright (c) 2026 CallMeLewis
-// SHA-256 (FIPS 180-4), for the Flare Drive PIN's hash (pin_lock.hpp). The iDrive app links no crypto library.
+// SHA-256 (FIPS 180-4), for the car page PIN's hash (pin_lock.hpp). The iDrive app links no crypto library.
 //
 // Pure: no file, no clock. tests/test_pin_lock.cpp checks it against FIPS 180-4's examples.
 #ifndef AA_ENTRYNAV_HMIAPP_SHA256_HPP

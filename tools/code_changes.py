@@ -6,7 +6,7 @@
 
 Documentation is every Markdown file and everything under docs/, except NOTICE.md, which tools/verify_core.py reads.
 CI skips a push that changes nothing else (the `paths` of .github/workflows/ci.yml, which must say the same), and so
-does the pre-push hook's ARM check. publish_release.py uses tested_commit() to find the commit CI did test.
+does the pre-push hook's ARM check. tested_commit() finds the commit CI did test.
 """
 
 import subprocess

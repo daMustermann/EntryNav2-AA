@@ -1,5 +1,5 @@
 # Copyright (c) 2026 CallMeLewis
-"""Check a Flare Drive diagnostic report taken after a test drive, before a build that changes hmiapp/ goes further.
+"""Check a diagnostic report taken after a test drive, before a build that changes hmiapp/ goes further.
 
 0.1.9-test.1 and test.2 passed every check on the PC and under QEMU, yet iDrive died seconds after each connection in
 the car. This reads what a drive leaves behind and fails on what that bug, or one like it, would leave:

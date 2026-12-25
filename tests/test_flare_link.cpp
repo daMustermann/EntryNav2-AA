@@ -1,5 +1,5 @@
 // Copyright (c) 2026 CallMeLewis
-// hmiapp/flare_link.hpp: reading the car's Wi-Fi from ap.conf, the link in the Flare Drive page's QR code, and that the
+// hmiapp/flare_link.hpp: reading the car's Wi-Fi from ap.conf, the link in the car page's QR code, and that the
 // longest link still fits a QR code.
 #include <stdio.h>
 #include <string.h>

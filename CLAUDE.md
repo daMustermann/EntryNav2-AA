@@ -1,18 +1,14 @@
 # Notes for coding agents
 
-Write commit messages following [docs/commit-messages.md](docs/commit-messages.md). Write the CHANGELOG and each release's Flare Drive note following [docs/release-notes.md](docs/release-notes.md). Run all generated prose through the `unslop` skill before finalizing.
+Write commit messages following [docs/commit-messages.md](docs/commit-messages.md). Write the CHANGELOG following [docs/release-notes.md](docs/release-notes.md). Run all generated prose through the `unslop` skill before finalizing.
 
 ## Settings
 
-Keep settings easy for drivers to use without SSH. Prefer automatic behaviour with safe defaults over adding a new file in `/var/local/data/AA`. Never gate a user-facing feature behind a diagnostic flag or require multiple files to turn one feature on. Whenever a user-facing setting file is added or changed in `platform/service_contract.hpp`, wire it into Flare Drive (`../flare-drive`) so drivers can change it from the app.
+Keep settings easy for drivers to use without SSH. Prefer automatic behaviour with safe defaults over adding a new file in `/var/local/data/AA`. Never gate a user-facing feature behind a diagnostic flag or require multiple files to turn one feature on. Whenever a user-facing setting file is added or changed in `platform/service_contract.hpp`, wire it into Mini-AA (`mini-aa/`) so drivers can change it from the app.
 
 ## Publishing
 
-`tools/publish_release.py publish` sends each release to Flare Drive's plugin catalog through `flare-publish` (Flare Drive's `tools/flare_publish.py`, in the repo beside this one). The publishing Worker checks and stores it, and the per-plugin list for Flare Drive 2.2.1 and earlier is rebuilt from the catalog. `notes` and `stability` change the catalog the same way. Read [Flare Drive's docs/publishing.md](../flare-drive/docs/publishing.md) (https://github.com/CallMeLewis/flare-drive/blob/main/docs/publishing.md) before publishing or changing a release: it describes the whole process, and Flare Drive's `CLAUDE.md` asks to keep it current.
-
-* Never upload an archive or `index.json` to the bucket any other way, for example with Wrangler. Flare Drive 2.2.2 and later read only the catalog, so they would never see it.
-* `retire` is refused: the catalog would keep listing the release. Hide the plugin or change a release on the publishing page (`publish.darkzone.dev`) instead, as that guide describes.
-* `plugins/aa-entrynav.toml` is the plugin's manifest. Its name, summary, description and order only describe a plugin new to the catalog; edit them on the publishing page.
+`tools/publish_github.py` creates the GitHub Release that Mini-AA reads, with the archive, its checksum and the notes from `CHANGELOG.md`. Run `tools/package_release.py` first. `bash mini-aa/build.sh` rebuilds the app when the app or its bundled archive changes.
 
 ## Tests
 
@@ -20,7 +16,7 @@ CI runs only the checks that need no copy of the car's system. `make check` runs
 
 * The pre-push hook runs `ruff` and `verify_arm.py` on every commit pushed to `main` or `release/*`, each on the pushed commit alone. It uses `uvx ruff@0.6.9` when available or `ruff` on `PATH`, and refuses the push if ruff is missing or either check fails. Run `git config core.hooksPath .githooks` after cloning to enable it.
 
-* `tools/publish_release.py` runs `verify_arm.py` before packaging.
+* Run `tools/verify_arm.py` before `tools/package_release.py` and a release.
 
 * A push that changes documentation only starts no CI run, and the hook skips `ruff` and `verify_arm.py` for it. Documentation is every Markdown file and everything under `docs/`, except `NOTICE.md`. The rule is in `tools/code_changes.py` and in the `paths` of `.github/workflows/ci.yml`; change both together.
 

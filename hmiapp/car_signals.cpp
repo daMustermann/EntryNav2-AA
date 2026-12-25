@@ -124,7 +124,7 @@ bool onDayNightChanged(void*, const bmw::BasicString<unsigned short>& value) {
     return true;
 }
 
-// ---- speed: only whether the car moves, for the Flare Drive page ----------------------------------------------------
+// ---- speed: only whether the car moves, for the car page ------------------------------------------------------------
 const char* const kSpeedProperty = "driving.speedActual";
 int g_moving = -1;  // -1 until the first speed read, then 0 or 1
 bool g_speedSeen = false;
@@ -174,7 +174,7 @@ bool onDriveMode1(void*, const bmw::BasicString<unsigned short>& v) {
     return onDriveMode(1, v);
 }
 
-// ---- what the car says about itself, for Flare Drive (car_identity.hpp) --------------------------------------------
+// ---- what the car says about itself (car_identity.hpp) -------------------------------------------------------------
 CarFacts g_facts;
 bmw::PluginApp* g_app = nullptr;
 AppRunnable g_codingRunnable;

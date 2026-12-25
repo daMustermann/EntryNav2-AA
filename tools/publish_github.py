@@ -28,18 +28,17 @@ DEFAULT_REPO = "daMustermann/EntryNav2-AA"
 CHANGELOG = ROOT / "CHANGELOG.md"
 HEADING = re.compile(r"^## \[([^\]]+)\].*$", re.M)
 LINK = re.compile(r"^\[[^\]]+\]: ", re.M)
-NOTE = re.compile(r"<!--\s*Flare Drive:(.*?)-->", re.S)
 
 
 def section_notes(text: str, name: str) -> Optional[str]:
-    """The body of the CHANGELOG section called ``name``, without its Flare Drive comment and link lines."""
+    """The body of the CHANGELOG section called ``name``, without its link lines."""
     headings = list(HEADING.finditer(text))
     for index, heading in enumerate(headings):
         if heading.group(1) != name:
             continue
         end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
         chunk = LINK.split(text[heading.end() : end], maxsplit=1)[0]
-        return NOTE.sub("", chunk).strip()
+        return chunk.strip()
     return None
 
 

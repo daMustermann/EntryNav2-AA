@@ -1,5 +1,5 @@
 // Copyright (c) 2026 CallMeLewis
-// The PIN in front of the Flare Drive page (the QR code with the car's Wi-Fi): choosing it, typed twice the first time,
+// The PIN in front of the car page (the QR code with the car's Wi-Fi): choosing it, typed twice the first time,
 // then checking it. Five wrong PINs in a row lock the page for a minute, and each wrong PIN after that doubles the
 // wait, up to an hour. The count is kept in the file, so restarting the head unit does not reset it; the wait starts
 // again from the restart. The right PIN resets the count. A forgotten PIN: delete the file over SSH, then choose a new

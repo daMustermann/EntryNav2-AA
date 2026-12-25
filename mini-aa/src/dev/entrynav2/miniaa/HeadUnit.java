@@ -14,6 +14,8 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Copy a release archive to an EntryNav2 head unit over SSH and run its setup.sh.
@@ -71,6 +73,9 @@ final class HeadUnit {
     private static final long STATUS_TIMEOUT_MS = 30000L;
     private static final long UPLOAD_TIMEOUT_MS = 120000L;
     private static final long INSTALL_TIMEOUT_MS = 180000L;
+    private static final long REBOOT_TIMEOUT_MS = 15000L;
+    private static final Pattern INSTALLED_VERSION =
+            Pattern.compile("(?m)^\\s*installed:\\s+version\\s+(\\S+)");
 
     private final Binder binder;
     private final String dataDir;
@@ -103,12 +108,19 @@ final class HeadUnit {
         final String content;
         final boolean selectBtExists;
         final boolean enabled;
+        final String installedVersion;
 
-        SoundState(boolean fileExists, String content, boolean selectBtExists, boolean enabled) {
+        SoundState(
+                boolean fileExists,
+                String content,
+                boolean selectBtExists,
+                boolean enabled,
+                String installedVersion) {
             this.fileExists = fileExists;
             this.content = content;
             this.selectBtExists = selectBtExists;
             this.enabled = enabled;
+            this.installedVersion = installedVersion;
         }
     }
 
@@ -129,6 +141,49 @@ final class HeadUnit {
         try {
             upload(session, archive);
             return exec(session, INSTALL_COMMAND, INSTALL_TIMEOUT_MS);
+        } finally {
+            session.disconnect();
+        }
+    }
+
+    /** Restart the head unit. The dropped SSH link during the restart counts as success. */
+    void reboot(String host, int port, String password) throws JSchException, IOException {
+        final Session session = connect(host, port, password);
+        try {
+            final ChannelExec channel = (ChannelExec) session.openChannel("exec");
+            channel.setCommand("reboot");
+            final ByteArrayOutputStream errors = new ByteArrayOutputStream();
+            channel.setErrStream(errors);
+            final InputStream in = channel.getInputStream();
+            channel.connect((int) CHANNEL_TIMEOUT_MS);
+            final byte[] buffer = new byte[1024];
+            final long deadline = System.nanoTime() + REBOOT_TIMEOUT_MS * 1_000_000L;
+            try {
+                while (!channel.isClosed() && session.isConnected() && System.nanoTime() < deadline) {
+                    try {
+                        drain(in, null, buffer);
+                    } catch (IOException e) {
+                        return;  // The link closed because the head unit restarted.
+                    }
+                    try {
+                        Thread.sleep(20);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Interrupted.");
+                    }
+                }
+                if (!channel.isClosed() && session.isConnected()) {
+                    throw new IOException("The head unit did not restart.");
+                }
+                final int status = channel.getExitStatus();
+                if (status > 0) {
+                    final String error = new String(errors.toByteArray(), StandardCharsets.UTF_8).trim();
+                    throw new IOException(
+                            "The head unit refused to restart" + (error.isEmpty() ? "." : ": " + error));
+                }
+            } finally {
+                channel.disconnect();
+            }
         } finally {
             session.disconnect();
         }
@@ -181,10 +236,25 @@ final class HeadUnit {
             } else {
                 throw new IOException("Unexpected reply from the head unit: " + summarize(output));
             }
-            return new SoundState(exists, content, selectBt, AudioWifiSetting.isEnabled(exists, content, selectBt));
+            String installed = null;
+            final Result status = exec(session, STATUS_COMMAND, STATUS_TIMEOUT_MS);
+            if (status.exitCode == 0) {
+                installed = installedVersion(status.output);
+            }
+            return new SoundState(
+                    exists,
+                    content,
+                    selectBt,
+                    AudioWifiSetting.isEnabledForVersion(exists, content, selectBt, installed),
+                    installed);
         } finally {
             session.disconnect();
         }
+    }
+
+    static String installedVersion(String output) {
+        final Matcher matcher = INSTALLED_VERSION.matcher(output == null ? "" : output);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     void writeSound(String host, int port, String password, String content) throws JSchException, IOException {
@@ -350,7 +420,9 @@ final class HeadUnit {
             if (n < 0) {
                 break;
             }
-            out.write(buffer, 0, n);
+            if (out != null) {
+                out.write(buffer, 0, n);
+            }
         }
     }
 

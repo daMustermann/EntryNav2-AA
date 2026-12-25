@@ -38,7 +38,7 @@ public final class CarLinkTest {
         check(cafe != null && cafe.ssid.equals("Caf\u00e9"), "UTF-8 SSID");
         check(cafe != null && cafe.password.equals("12345678"), "8-character password");
 
-        final CarLink plus = CarLink.parse("FlareDrive://CAR?v=1&s=MINI+One&p=12345678&h=169.254.1.0#x");
+        final CarLink plus = CarLink.parse("FLAREDRIVE://CAR?v=1&s=MINI+One&p=12345678&h=169.254.1.0#x");
         check(plus != null && plus.ssid.equals("MINI+One"), "plus stays a plus");
         check(plus != null && plus.host.equals("169.254.1.0"), "fragment ignored and prefix is case-insensitive");
 

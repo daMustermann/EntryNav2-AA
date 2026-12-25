@@ -1,7 +1,9 @@
 # Android Auto as iDrive's media source
 
 Status: static analysis of the saved head-unit system, 18 November 2026. Nothing here has been tried on the car.
-Addresses are virtual addresses in the named binary from that copy (`entrynav2-rootfs`).
+Addresses are virtual addresses in the named binary from that copy (`entrynav2-rootfs`). The CarPlay player hooks in
+`hmiapp/cluster_player.cpp` now keep the cluster from showing the no-source warning while Android Auto's sound plays
+over Wi-Fi, and `platform/wheel_roller.hpp` adds the roller skip. Both are tested on PC only.
 
 ## The problem
 
@@ -111,7 +113,8 @@ What does not fix it:
   audio sources (`0x39` to `0x3e`, `0x7e`, `0x7f`, `0x8a`, `0x8c`), so it needs another route and a registered BMW
   Apps audio session.
 
-What remains possible for the message: a mode handler of our own, registered from the iDrive app inside HmiMain3D
+What remains possible for the message (implemented as the vtable copy on CarPlay's player in
+`hmiapp/cluster_player.cpp`): a mode handler of our own, registered from the iDrive app inside HmiMain3D
 through `IEntModeButtonService::registerModeHandler` (vtable slot `0x18`), active while route `0x315` is ours. The
 `IEntModeHandler` layout is known from `CEntModeHandlerCarPlay`'s vtable (`0x3843058`, 22 slots). It would put
 Android Auto into iDrive's source list and the MODE sequence too, so it needs care and a car to try it on.

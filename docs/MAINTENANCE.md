@@ -115,12 +115,9 @@ Sound over Wi-Fi is on by default. The phone sends its music and announcements t
 Bluetooth. The service mixes the two, turning the music down while an announcement plays, and plays the result through
 the car's sound library. Calls stay on Bluetooth. The `audio-wifi` file changes the settings below; an empty file uses
 the defaults. To use Bluetooth instead, put `off` on a line in the file, or, when the file does not exist, create
-`select-bt-audio`. Flare Drive's "Sound through Android Auto" switch writes an empty file, which turns it on; its off
-position deletes the file, which leaves sound over Wi-Fi on. Until Flare Drive writes `off` itself, turn it off in
-Mini-AA with *Ton über WLAN* on the start screen, or in the standalone AA Sound Switch app in
-`tools/aa-sound-switch/`. Both connect over SSH as root and write `off` or `on` while keeping the other lines. AA
-Sound Switch asks for the head unit's address and root password without saving the password;
-`bash tools/aa-sound-switch/build.sh` builds `artifacts/aa-sound-switch-1.0.apk`, which needs the Android SDK.
+`select-bt-audio`. Mini-AA turns it off and on with *Ton über WLAN* on the start screen. It connects over SSH as root
+and writes `off` or `on` while keeping the other lines. On a release older than 0.1.10-test.1, which ignores `off`, it
+asks you to update first. After saving, restart the head unit or tap *Auto neu starten* in Mini-AA.
 
 The car only plays a sound output once its audio manager has connected it to the speakers. Before the first sound of a
 session, the service asks for that connection on the car's network, as BMW's CarPlay does for its music: route `0x315`,
@@ -270,8 +267,8 @@ touch /var/local/data/AA/maintenance    # logs, when needed
 > this head unit uses. With logs on, the app's log records each step.
 
 The Android Auto menu has a *Mini-AA* row above *Hilfe*. It asks for a PIN, then shows a QR code. Mini-AA scans
-the code to join the car's Wi-Fi and find the head unit. The code keeps the `flaredrive://car` link scheme, so
-Flare Drive can still scan it. The code holds the Wi-Fi name and password, read from wland's
+the code to join the car's Wi-Fi and find the head unit. The code keeps the existing `flaredrive://car` link scheme so
+older installed cars and Mini-AA builds keep working. The code holds the Wi-Fi name and password, read from wland's
 `/tmp/wland/ap.conf`, and the head unit's address on `wlan0`. It never holds the root password. On first use you choose
 a PIN of 4 to 8 digits and type it twice.
 

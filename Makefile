@@ -13,7 +13,7 @@
 #   test-host      the tests that run on the PC itself (host compiler, libdbus-1-dev, dbus, protoc, python3-protobuf),
 #                  one target each, so give it -j (make check does); as root, also tools/setup.sh in a chroot, with BUSYBOX=$(sh tests/build_busybox.sh)
 #   check          what CI runs without a copy of the car's system: style, verify_core, verify_repo, verify_tests,
-#                  test-host. What needs the copy runs in tools/verify_arm.py (pre-push hook, publish_release.py)
+#                  test-host. What needs the copy runs in tools/verify_arm.py (pre-push hook and releases)
 #   clean          every build output
 
 CXX       = arm-linux-gnueabihf-g++

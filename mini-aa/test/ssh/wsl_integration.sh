@@ -24,6 +24,7 @@ tar -cf /tmp/aau-test/input.tar -C /tmp/aau-test/archive-src entrynav2-aa-test
 cat > /tmp/aau-test/installed-setup.sh <<'EOF'
 #!/bin/sh
 echo "FAKE_STATUS_OK $1"
+echo "  installed:        version 0.1.10-test.1 (fake)"
 EOF
 
 MINI_AA_TEST_DIR=/tmp/aau-test /tmp/sshvenv/bin/python "$APP/test/ssh/ssh_server.py" "$PORT" > /tmp/aausshserver.log 2>&1 &
