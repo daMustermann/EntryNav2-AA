@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
  */
 final class HeadUnit {
     static final int DEFAULT_PORT = 22;
+    static final String DEFAULT_DATA_DIR = "/var/local/data/AA";
 
     /** Binds a socket to the phone's network that reaches the car. */
     interface Binder {
@@ -72,13 +73,19 @@ final class HeadUnit {
     private static final long INSTALL_TIMEOUT_MS = 180000L;
 
     private final Binder binder;
+    private final String dataDir;
 
     HeadUnit() {
-        this(null);
+        this(null, DEFAULT_DATA_DIR);
     }
 
     HeadUnit(Binder binder) {
+        this(binder, DEFAULT_DATA_DIR);
+    }
+
+    HeadUnit(Binder binder, String dataDir) {
         this.binder = binder;
+        this.dataDir = dataDir == null ? DEFAULT_DATA_DIR : dataDir;
     }
 
     static final class Result {
@@ -88,6 +95,20 @@ final class HeadUnit {
         Result(int exitCode, String output) {
             this.exitCode = exitCode;
             this.output = output;
+        }
+    }
+
+    static final class SoundState {
+        final boolean fileExists;
+        final String content;
+        final boolean selectBtExists;
+        final boolean enabled;
+
+        SoundState(boolean fileExists, String content, boolean selectBtExists, boolean enabled) {
+            this.fileExists = fileExists;
+            this.content = content;
+            this.selectBtExists = selectBtExists;
+            this.enabled = enabled;
         }
     }
 
@@ -108,6 +129,91 @@ final class HeadUnit {
         try {
             upload(session, archive);
             return exec(session, INSTALL_COMMAND, INSTALL_TIMEOUT_MS);
+        } finally {
+            session.disconnect();
+        }
+    }
+
+    SoundState readSound(String host, int port, String password) throws JSchException, IOException {
+        final Session session = connect(host, port, password);
+        try {
+            final String audio = shellQuote(dataDir + "/audio-wifi");
+            final String selectBtPath = shellQuote(dataDir + "/select-bt-audio");
+            final String command =
+                    "if [ -f "
+                            + audio
+                            + " ]; then printf '__AAW_PRESENT__\\n'; cat "
+                            + audio
+                            + "; printf '\\n__AAW_END__\\n'; else printf '__AAW_MISSING__\\n'; fi; "
+                            + "if [ -f "
+                            + selectBtPath
+                            + " ]; then printf '__AAW_BT__\\n'; else printf '__AAW_NOBT__\\n'; fi";
+            final Result result = exec(session, command, STATUS_TIMEOUT_MS);
+            if (result.exitCode != 0) {
+                throw new IOException(
+                        "Head unit command failed" + (result.output.isEmpty() ? "." : ": " + result.output));
+            }
+            final String output = result.output;
+            final String present = "__AAW_PRESENT__\n";
+            final String missing = "__AAW_MISSING__\n";
+            final String end = "\n__AAW_END__\n";
+            final boolean exists;
+            String content = "";
+            final int marker = output.indexOf(present);
+            if (marker >= 0) {
+                exists = true;
+                final int start = marker + present.length();
+                final int finish = output.indexOf(end, start);
+                if (finish < 0) {
+                    throw new IOException("Unexpected reply from the head unit.");
+                }
+                content = output.substring(start, finish);
+            } else if (output.contains(missing)) {
+                exists = false;
+            } else {
+                throw new IOException("Unexpected reply from the head unit: " + summarize(output));
+            }
+            final boolean selectBt;
+            if (output.contains("__AAW_BT__")) {
+                selectBt = true;
+            } else if (output.contains("__AAW_NOBT__")) {
+                selectBt = false;
+            } else {
+                throw new IOException("Unexpected reply from the head unit: " + summarize(output));
+            }
+            return new SoundState(exists, content, selectBt, AudioWifiSetting.isEnabled(exists, content, selectBt));
+        } finally {
+            session.disconnect();
+        }
+    }
+
+    void writeSound(String host, int port, String password, String content) throws JSchException, IOException {
+        final Session session = connect(host, port, password);
+        try {
+            final String dir = shellQuote(dataDir);
+            final String tmp = shellQuote(dataDir + "/audio-wifi.tmp");
+            final String target = shellQuote(dataDir + "/audio-wifi");
+            final String escaped = content.replace("'", "'\\''");
+            final String command =
+                    "mkdir -p "
+                            + dir
+                            + " && printf '%s' '"
+                            + escaped
+                            + "' > "
+                            + tmp
+                            + " && mv "
+                            + tmp
+                            + " "
+                            + target
+                            + " && printf '__AAW_OK__\\n'";
+            final Result result = exec(session, command, STATUS_TIMEOUT_MS);
+            if (result.exitCode != 0) {
+                throw new IOException(
+                        "Head unit command failed" + (result.output.isEmpty() ? "." : ": " + result.output));
+            }
+            if (!result.output.contains("__AAW_OK__")) {
+                throw new IOException("The head unit did not confirm the change.");
+            }
         } finally {
             session.disconnect();
         }
@@ -258,6 +364,10 @@ final class HeadUnit {
             return outText;
         }
         return outText + "\n" + errText;
+    }
+
+    private static String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
     }
 
     private static String summarize(String text) {

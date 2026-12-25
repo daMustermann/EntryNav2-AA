@@ -45,10 +45,41 @@ public final class HeadUnitIntegration {
             check(message.contains("auth"), "wrong password error: " + expected);
         }
 
+        final HeadUnit soundUnit = new HeadUnit(null, testDir.resolve("aa-data").toString());
+        HeadUnit.SoundState sound = soundUnit.readSound("127.0.0.1", port, "secret");
+        check(!sound.fileExists, "sound setting starts without audio-wifi");
+        check(sound.enabled, "sound over Wi-Fi starts on without the file");
+
+        soundUnit.writeSound("127.0.0.1", port, "secret", "# keep 'quotes'\n");
+        sound = soundUnit.readSound("127.0.0.1", port, "secret");
+        check(sound.fileExists, "audio-wifi exists after write");
+        check(sound.content.equals("# keep 'quotes'\n"), "audio-wifi keeps quotes: " + sound.content);
+        check(sound.enabled, "sound over Wi-Fi is on with unknown lines");
+
+        soundUnit.writeSound(
+                "127.0.0.1", port, "secret", AudioWifiSetting.withEnabled(sound.content, false));
+        sound = soundUnit.readSound("127.0.0.1", port, "secret");
+        check(!sound.enabled, "sound over Wi-Fi turns off");
+        check(sound.content.contains("off\n"), "audio-wifi writes off: " + sound.content);
+        check(sound.content.contains("# keep 'quotes'\n"), "off keeps other lines: " + sound.content);
+
+        soundUnit.writeSound(
+                "127.0.0.1", port, "secret", AudioWifiSetting.withEnabled(sound.content, true));
+        sound = soundUnit.readSound("127.0.0.1", port, "secret");
+        check(sound.enabled, "sound over Wi-Fi turns on again");
+        check(!sound.content.contains("off"), "on removes off line: " + sound.content);
+
+        Files.createDirectories(testDir.resolve("aa-data"));
+        Files.write(testDir.resolve("aa-data/select-bt-audio"), new byte[0]);
+        Files.delete(testDir.resolve("aa-data/audio-wifi"));
+        sound = soundUnit.readSound("127.0.0.1", port, "secret");
+        check(!sound.fileExists && sound.selectBtExists, "select-bt-audio is seen without audio-wifi");
+        check(!sound.enabled, "select-bt-audio turns sound over Wi-Fi off");
+
         if (failures > 0) {
             System.out.println("FAIL: updater SSH, " + failures + " check(s) failed");
             System.exit(1);
         }
-        System.out.println("PASS: Mini-AA SSH status and install");
+        System.out.println("PASS: Mini-AA SSH status, install and sound setting");
     }
 }

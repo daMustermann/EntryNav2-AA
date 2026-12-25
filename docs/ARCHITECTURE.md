@@ -163,7 +163,8 @@ the same session over USB.
 
 - **On the car.** `evo_trial.cpp` is the supervisor. `setup.sh` checks, installs, reports, tidies and uninstalls, and
   it is the only thing that writes to the system ([what it guarantees](INSTALLATION.md#how-setupsh-protects-the-head-unit)).
-- **Android apps.** `aa-sound-switch/` writes the `audio-wifi` line over SSH. The companion app `mini-aa/` shows
+- **Android apps.** `mini-aa/` updates Android Auto and changes the `audio-wifi` line over SSH. The standalone
+  `aa-sound-switch/` app writes the same line. The companion app shows
   each update step in German with pictures. `UpdateClient` reads the GitHub releases of `daMustermann/EntryNav2-AA`,
   picks the highest version with an armhf archive, downloads it over mobile data and checks its SHA-256 before
   installing; `MiniJson` and `ReleaseVersion` are self-contained so the app has no JSON library. `MainActivity` runs

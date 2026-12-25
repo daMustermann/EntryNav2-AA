@@ -27,6 +27,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
@@ -62,6 +63,9 @@ public final class MainActivity extends Activity {
     private static final int STEP_PASSWORD = 2;
     private static final int STEP_UPDATE = 3;
     private static final int STEP_RESTART = 4;
+    private static final int STEP_SOUND = 5;
+    private static final int ACTION_UPDATE = 0;
+    private static final int ACTION_SOUND = 1;
 
     private static final Pattern INSTALLED_VERSION =
             Pattern.compile("(?m)^\\s*installed:\\s+version\\s+(\\S+)");
@@ -89,6 +93,7 @@ public final class MainActivity extends Activity {
     private CarLink pendingLink;
     private boolean manualWifiFallback;
     private int currentStep = STEP_WELCOME;
+    private int afterSetup = ACTION_UPDATE;
     private volatile int runId;
     private boolean busy;
     private String installedVersionNow;
@@ -112,6 +117,12 @@ public final class MainActivity extends Activity {
     private LinearLayout updateButtons;
     private TextView updateDetailsToggle;
     private TextView updateDetails;
+    private Switch soundSwitch;
+    private TextView soundStatus;
+    private LinearLayout soundButtons;
+    private Button soundSave;
+    private HeadUnit.SoundState currentSound;
+    private boolean soundReady;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -173,7 +184,7 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (currentStep == STEP_UPDATE && busy) {
+        if ((currentStep == STEP_UPDATE || currentStep == STEP_SOUND) && busy) {
             return;
         }
         if (currentStep == STEP_WELCOME) {
@@ -182,6 +193,7 @@ public final class MainActivity extends Activity {
         }
         runId++;
         busy = false;
+        afterSetup = ACTION_UPDATE;
         pendingLink = null;
         manualWifiFallback = false;
         showStep(STEP_WELCOME);
@@ -243,6 +255,12 @@ public final class MainActivity extends Activity {
         updateButtons = null;
         updateDetailsToggle = null;
         updateDetails = null;
+        soundSwitch = null;
+        soundStatus = null;
+        soundButtons = null;
+        soundSave = null;
+        currentSound = null;
+        soundReady = false;
     }
 
     private void showStep(int step) {
@@ -262,6 +280,9 @@ public final class MainActivity extends Activity {
             case STEP_RESTART:
                 buildRestart();
                 break;
+            case STEP_SOUND:
+                buildSound();
+                break;
             default:
                 buildWelcome();
                 break;
@@ -277,11 +298,12 @@ public final class MainActivity extends Activity {
         back.setClickable(true);
         back.setFocusable(true);
         back.setOnClickListener(v -> {
-            if (currentStep == STEP_UPDATE && busy) {
+            if ((currentStep == STEP_UPDATE || currentStep == STEP_SOUND) && busy) {
                 return;
             }
             runId++;
             busy = false;
+            afterSetup = ACTION_UPDATE;
             pendingLink = null;
             manualWifiFallback = false;
             showStep(STEP_WELCOME);
@@ -407,7 +429,8 @@ public final class MainActivity extends Activity {
     private void buildWelcome() {
         addIllustration(R.drawable.ill_car);
         addTitle("Android Auto in deinem MINI");
-        addBody("Mini-AA aktualisiert Android Auto in deinem Auto. Du wirst Schritt für Schritt geführt.");
+        addBody("Mini-AA aktualisiert Android Auto in deinem Auto und schaltet den Ton über WLAN. Du wirst Schritt "
+                + "für Schritt geführt.");
         final String just = installedVersionNow;
         installedVersionNow = null;
         if (just != null) {
@@ -439,12 +462,16 @@ public final class MainActivity extends Activity {
         final Button go = ui.primary(welcomeButtonLabel());
         go.setOnClickListener(v -> onWelcomeGo());
         ui.add(content, go, 22);
+        final Button sound = ui.secondary("Ton über WLAN einstellen");
+        sound.setOnClickListener(v -> onSoundGo());
+        ui.add(content, sound, 10);
         if (hasLink) {
             final TextView change = ui.link("Anderes Auto verbinden");
             change.setOnClickListener(v -> {
                 if (busy) {
                     return;
                 }
+                afterSetup = ACTION_UPDATE;
                 clearCarLink();
                 showStep(STEP_SCAN);
             });
@@ -460,6 +487,7 @@ public final class MainActivity extends Activity {
     }
 
     private void onWelcomeGo() {
+        afterSetup = ACTION_UPDATE;
         if (!hasLink) {
             showStep(STEP_SCAN);
             return;
@@ -468,8 +496,23 @@ public final class MainActivity extends Activity {
             showStep(STEP_PASSWORD);
             return;
         }
-        showStep(STEP_UPDATE);
-        startUpdateFlow();
+        startAfterSetup();
+    }
+
+    private void onSoundGo() {
+        if (busy) {
+            return;
+        }
+        afterSetup = ACTION_SOUND;
+        if (!hasLink) {
+            showStep(STEP_SCAN);
+            return;
+        }
+        if (passwordEmpty()) {
+            showStep(STEP_PASSWORD);
+            return;
+        }
+        startAfterSetup();
     }
 
     private void renderWelcomeVersion() {
@@ -614,8 +657,7 @@ public final class MainActivity extends Activity {
         if (passwordEmpty()) {
             showStep(STEP_PASSWORD);
         } else {
-            showStep(STEP_UPDATE);
-            startUpdateFlow();
+            startAfterSetup();
         }
     }
 
@@ -692,6 +734,15 @@ public final class MainActivity extends Activity {
         if (passwordEmpty()) {
             showStep(STEP_PASSWORD);
         } else {
+            startAfterSetup();
+        }
+    }
+
+    private void startAfterSetup() {
+        if (afterSetup == ACTION_SOUND) {
+            showStep(STEP_SOUND);
+            startSoundFlow();
+        } else {
             showStep(STEP_UPDATE);
             startUpdateFlow();
         }
@@ -704,7 +755,8 @@ public final class MainActivity extends Activity {
         addProgress(1, progressTotal());
         addIllustration(R.drawable.ill_key);
         addTitle("Dein Auto-Passwort");
-        addBody("Mini-AA braucht das Passwort für dein Auto, um das Update zu installieren.");
+        addBody("Mini-AA braucht das Passwort für dein Auto, um das Update zu installieren und den Ton über WLAN "
+                + "einzustellen.");
         if (carSsid != null) {
             final TextView saved = messageCard(
                     "WLAN „" + carSsid + "“ ist gespeichert.", Ui.OK, Ui.SOFT_GREEN, Color.rgb(190, 226, 201));
@@ -775,8 +827,7 @@ public final class MainActivity extends Activity {
         }
         password = value;
         prefs.edit().putBoolean("save_password", savePassword).apply();
-        showStep(STEP_UPDATE);
-        startUpdateFlow();
+        startAfterSetup();
     }
 
     // ---- step 3: check, download and install ------------------------------------------------------------------------
@@ -1212,6 +1263,259 @@ public final class MainActivity extends Activity {
     private static String installedVersion(String output) {
         final Matcher matcher = INSTALLED_VERSION.matcher(output == null ? "" : output);
         return matcher.find() ? matcher.group(1) : null;
+    }
+
+    // ---- optional: sound over Wi-Fi ---------------------------------------------------------------------------------
+
+    private void buildSound() {
+        addBack();
+        addIllustration(R.drawable.ill_car);
+        addTitle("Ton über WLAN");
+        addBody("Hier schaltest du um, ob Musik und Ansagen über Android Auto oder über Bluetooth laufen.");
+
+        soundSwitch = new Switch(this);
+        soundSwitch.setText("Sound über WLAN");
+        soundSwitch.setTextSize(17);
+        soundSwitch.setTextColor(Ui.TEXT);
+        soundSwitch.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
+        soundSwitch.setBackground(ui.rounded(Ui.CARD, Ui.BORDER, 14));
+        soundSwitch.setEnabled(false);
+        soundSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> updateSoundControls());
+        ui.add(content, soundSwitch, 16);
+
+        final TextView explanation = ui.text(
+                "An: Musik und Ansagen laufen über Android Auto. Aus: sie laufen über Bluetooth.", 14, Ui.MUTED, false);
+        ui.add(content, explanation, 8);
+
+        soundStatus = messageCard("Bitte warte einen Moment …", Ui.MUTED, Ui.SOFT_GRAY, Ui.BORDER);
+        ui.add(content, soundStatus, 14);
+
+        soundButtons = ui.column();
+        ui.add(content, soundButtons, 6);
+
+        final TextView note = messageCard(
+                "Nach dem Speichern das Auto einmal neu starten, damit die Änderung wirkt. Halte dazu den Ein-/Aus-Knopf "
+                        + "am Radio etwa 30 Sekunden gedrückt, bis der Bildschirm schwarz wird.",
+                Ui.MUTED,
+                Ui.SOFT_GRAY,
+                Ui.BORDER);
+        note.setTextSize(14);
+        ui.add(content, note, 18);
+    }
+
+    private void startSoundFlow() {
+        if (busy) {
+            return;
+        }
+        if (host == null || host.trim().isEmpty()) {
+            showStep(STEP_SCAN);
+            return;
+        }
+        busy = true;
+        soundReady = false;
+        currentSound = null;
+        clearSoundButtons();
+        setSoundStatus("Verbindung wird hergestellt …", Ui.MUTED);
+        updateSoundControls();
+        final int run = ++runId;
+        final String useHost = host.trim();
+        final int usePort = port;
+        final String usePassword = password;
+        final boolean save = savePassword;
+        final String requiredSsid = carSsid;
+        final Context app = getApplicationContext();
+        io.execute(() -> {
+            try {
+                final Network network = CarNetwork.awaitOnLink(app, useHost, requiredSsid != null ? 15000 : 0);
+                if (isStale(run)) {
+                    return;
+                }
+                if (network == null && requiredSsid != null) {
+                    post(run, () -> showSoundError(Err.WIFI, requiredSsid));
+                    return;
+                }
+                final HeadUnit.SoundState state =
+                        new HeadUnit(CarNetwork.binder(network)).readSound(useHost, usePort, usePassword);
+                if (isStale(run)) {
+                    return;
+                }
+                final String warning = rememberPassword(save, usePassword);
+                post(run, () -> onSoundRead(state, warning));
+            } catch (Exception e) {
+                if (isStale(run)) {
+                    return;
+                }
+                final Err kind = Err.fromException(e);
+                post(run, () -> showSoundError(kind == Err.DOWNLOAD ? Err.OTHER : kind, requiredSsid));
+            }
+        });
+    }
+
+    private void onSoundRead(HeadUnit.SoundState state, String warning) {
+        busy = false;
+        soundReady = true;
+        currentSound = state;
+        if (soundSwitch != null) {
+            soundSwitch.setChecked(state.enabled);
+        }
+        final String base = state.enabled ? "Verbunden. Sound über WLAN ist an." : "Verbunden. Sound über WLAN ist aus.";
+        final String extra = !state.fileExists && state.selectBtExists
+                ? "\nDie Datei select-bt-audio wählt Bluetooth."
+                : "";
+        final String text = warning == null || warning.isEmpty() ? base + extra : base + extra + "\n" + warning;
+        setSoundStatus(text, Ui.OK);
+        clearSoundButtons();
+        soundSave = addSoundButton("Einstellung speichern", true, this::saveSoundSetting);
+        updateSoundControls();
+    }
+
+    private void saveSoundSetting() {
+        if (busy || !soundReady || currentSound == null || soundSwitch == null) {
+            return;
+        }
+        final boolean wanted = soundSwitch.isChecked();
+        if (wanted == currentSound.enabled) {
+            return;
+        }
+        if (host == null || host.trim().isEmpty()) {
+            showStep(STEP_SCAN);
+            return;
+        }
+        busy = true;
+        clearSoundButtons();
+        setSoundStatus("Einstellung wird gespeichert …", Ui.MUTED);
+        updateSoundControls();
+        final int run = ++runId;
+        final String useHost = host.trim();
+        final int usePort = port;
+        final String usePassword = password;
+        final String requiredSsid = carSsid;
+        final Context app = getApplicationContext();
+        io.execute(() -> {
+            try {
+                final Network network = CarNetwork.awaitOnLink(app, useHost, requiredSsid != null ? 15000 : 0);
+                if (isStale(run)) {
+                    return;
+                }
+                if (network == null && requiredSsid != null) {
+                    post(run, () -> showSoundError(Err.WIFI, requiredSsid));
+                    return;
+                }
+                final HeadUnit unit = new HeadUnit(CarNetwork.binder(network));
+                final HeadUnit.SoundState fresh = unit.readSound(useHost, usePort, usePassword);
+                final String content = AudioWifiSetting.withEnabled(fresh.content, wanted);
+                unit.writeSound(useHost, usePort, usePassword, content);
+                if (isStale(run)) {
+                    return;
+                }
+                final HeadUnit.SoundState updated =
+                        new HeadUnit.SoundState(true, content, fresh.selectBtExists, wanted);
+                post(run, () -> {
+                    busy = false;
+                    soundReady = true;
+                    currentSound = updated;
+                    if (soundSwitch != null) {
+                        soundSwitch.setChecked(wanted);
+                    }
+                    setSoundStatus("Gespeichert. Starte das Auto neu, damit die Änderung wirkt.", Ui.OK);
+                    clearSoundButtons();
+                    addSoundButton("Fertig", true, () -> {
+                        afterSetup = ACTION_UPDATE;
+                        showStep(STEP_WELCOME);
+                    });
+                    updateSoundControls();
+                });
+            } catch (Exception e) {
+                if (isStale(run)) {
+                    return;
+                }
+                final Err kind = Err.fromException(e);
+                post(run, () -> showSoundError(kind == Err.DOWNLOAD ? Err.OTHER : kind, requiredSsid));
+            }
+        });
+    }
+
+    private void showSoundError(Err kind, String ssid) {
+        busy = false;
+        soundReady = false;
+        currentSound = null;
+        if (soundSwitch != null) {
+            soundSwitch.setEnabled(false);
+        }
+        clearSoundButtons();
+        switch (kind) {
+            case PASSWORD:
+                setSoundStatus("Das Auto-Passwort ist nicht richtig.", Ui.ERROR);
+                addSoundButton("Nochmal versuchen", true, this::startSoundFlow);
+                addSoundButton("Passwort ändern", false, () -> {
+                    afterSetup = ACTION_SOUND;
+                    showStep(STEP_PASSWORD);
+                });
+                break;
+            case WIFI:
+                setSoundStatus(
+                        "Dein Handy ist nicht mit dem WLAN vom Auto verbunden. Öffne die WLAN-Einstellungen, verbinde dich mit „"
+                                + (ssid == null ? "dem Auto" : ssid) + "“ und tippe dann auf „Nochmal versuchen“.",
+                        Ui.ERROR);
+                addSoundButton("Nochmal versuchen", true, this::startSoundFlow);
+                addSoundButton("WLAN öffnen", false, this::openWifiSettings);
+                break;
+            case CONNECT:
+                setSoundStatus(
+                        "Mini-AA erreicht dein Auto nicht. Prüfe, ob das Auto an ist und ob dein Handy im WLAN vom Auto ist.",
+                        Ui.ERROR);
+                addSoundButton("Nochmal versuchen", true, this::startSoundFlow);
+                if (carSsid != null) {
+                    addSoundButton("WLAN öffnen", false, this::openWifiSettings);
+                }
+                break;
+            default:
+                setSoundStatus("Das hat nicht geklappt. Tippe auf „Nochmal versuchen“.", Ui.ERROR);
+                addSoundButton("Nochmal versuchen", true, this::startSoundFlow);
+                break;
+        }
+        updateSoundControls();
+    }
+
+    private void setSoundStatus(String text, int color) {
+        if (soundStatus == null) {
+            return;
+        }
+        soundStatus.setText(text);
+        soundStatus.setTextColor(color);
+    }
+
+    private void clearSoundButtons() {
+        if (soundButtons != null) {
+            soundButtons.removeAllViews();
+        }
+        soundSave = null;
+    }
+
+    private Button addSoundButton(String label, boolean primary, Runnable action) {
+        if (soundButtons == null) {
+            return null;
+        }
+        final Button button = primary ? ui.primary(label) : ui.secondary(label);
+        button.setOnClickListener(v -> action.run());
+        final LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = ui.dp(10);
+        soundButtons.addView(button, params);
+        return button;
+    }
+
+    private void updateSoundControls() {
+        if (soundSwitch == null) {
+            return;
+        }
+        final boolean ready = !busy && soundReady && currentSound != null;
+        soundSwitch.setEnabled(ready);
+        final boolean changed = ready && soundSave != null && soundSwitch.isChecked() != currentSound.enabled;
+        if (soundSave != null) {
+            soundSave.setEnabled(changed);
+            soundSave.setAlpha(changed ? 1f : 0.4f);
+        }
     }
 
     // ---- step 4: restart the head unit -------------------------------------------------------------------------------

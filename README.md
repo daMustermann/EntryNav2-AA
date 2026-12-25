@@ -34,7 +34,8 @@ a new app build.
 4. Tap the install button. The app copies the release over SSH and runs `setup.sh install`.
 5. Restart the head unit: hold the on/off knob on the radio for about 30 seconds. The app shows how.
 
-The app carries one release archive inside it. If GitHub is not reachable, it installs that archive instead. The
+The app carries one release archive inside it. If GitHub is not reachable, it installs that archive instead. On the
+start screen, *Ton über WLAN einstellen* turns sound over Wi-Fi on or off without SSH. The
 [installation guide](docs/INSTALLATION.md#updating) describes each screen, the manual fallback and the restart checks,
 and the [CHANGELOG](CHANGELOG.md) lists what changed in each release.
 
@@ -124,7 +125,7 @@ file, and how to turn on the logs. Flare Drive's switches still write the same f
 | `core/` | The car's side of the Android Auto protocol, with no BMW code |
 | `platform/` | The Android Auto service and the EntryNav2 hardware side: picture, inputs, Bluetooth, Wi-Fi, sound, cluster |
 | `hmiapp/` | The iDrive app `libAAEntryNav.so`, with its German screens, texts and images |
-| `mini-aa/` | The German companion Android app for updating the car from a phone |
+| `mini-aa/` | The German companion Android app for updating the car and changing sound over Wi-Fi from a phone |
 | `tools/` | The supervisor, `setup.sh`, the release scripts and the check scripts |
 | `tests/` | PC tests, ARM tests run under QEMU, and fixtures |
 

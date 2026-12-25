@@ -116,11 +116,11 @@ Bluetooth. The service mixes the two, turning the music down while an announceme
 the car's sound library. Calls stay on Bluetooth. The `audio-wifi` file changes the settings below; an empty file uses
 the defaults. To use Bluetooth instead, put `off` on a line in the file, or, when the file does not exist, create
 `select-bt-audio`. Flare Drive's "Sound through Android Auto" switch writes an empty file, which turns it on; its off
-position deletes the file, which leaves sound over Wi-Fi on. Until Flare Drive writes `off` itself, turn it off with the
-line below on the head unit, or use the companion AA Sound Switch app in `tools/aa-sound-switch/`. It connects over SSH
-as root, asks for the head unit's address and root password without saving the password, and writes `off` while
-keeping the other lines. `bash tools/aa-sound-switch/build.sh` builds `artifacts/aa-sound-switch-1.0.apk`; it needs
-the Android SDK.
+position deletes the file, which leaves sound over Wi-Fi on. Until Flare Drive writes `off` itself, turn it off in
+Mini-AA with *Ton über WLAN* on the start screen, or in the standalone AA Sound Switch app in
+`tools/aa-sound-switch/`. Both connect over SSH as root and write `off` or `on` while keeping the other lines. AA
+Sound Switch asks for the head unit's address and root password without saving the password;
+`bash tools/aa-sound-switch/build.sh` builds `artifacts/aa-sound-switch-1.0.apk`, which needs the Android SDK.
 
 The car only plays a sound output once its audio manager has connected it to the speakers. Before the first sound of a
 session, the service asks for that connection on the car's network, as BMW's CarPlay does for its music: route `0x315`,

@@ -201,6 +201,11 @@ control) for about 30 seconds until the screen turns black, then wait for iDrive
 not restart the head unit. To check by hand, connect to the car again after the restart, run `sh /opt/aa/setup.sh
 status` and confirm the version and that the file checksums match. Then run `sh /opt/aa/setup.sh tidy` as above.
 
+To change sound over Wi-Fi without SSH, open Mini-AA and tap *Ton über WLAN einstellen*. The app connects to the car,
+reads the current setting and shows whether sound over Wi-Fi is on. Turn *Sound über WLAN* off for Bluetooth audio or
+on for sound through Android Auto, tap *Einstellung speichern* and restart the head unit. The switch keeps the other
+lines in `/var/local/data/AA/audio-wifi`; it does not need an update.
+
 ## Checking an installation
 
 ```sh

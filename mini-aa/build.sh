@@ -102,6 +102,7 @@ echo "== unit tests =="
 "$JAVAC" --release 8 -encoding UTF-8 -Xlint:-options \
     -classpath "$(cygpath -w "$ZXING");$(cygpath -w "$PLATFORM_JAR");$(cygpath -w "$JSCH")" \
     -d "$BUILD/test-classes" \
+    "$HERE/src/$PACKAGE/AudioWifiSetting.java" \
     "$HERE/src/$PACKAGE/CarLink.java" \
     "$HERE/src/$PACKAGE/CarNetwork.java" \
     "$HERE/src/$PACKAGE/HeadUnit.java" \
@@ -110,9 +111,11 @@ echo "== unit tests =="
     "$HERE/src/$PACKAGE/ReleaseVersion.java" \
     "$HERE/src/$PACKAGE/UpdateClient.java" \
     "$HERE/src/$PACKAGE/WifiJoin.java" \
+    "$HERE/test/$PACKAGE/AudioWifiSettingTest.java" \
     "$HERE/test/$PACKAGE/CarLinkTest.java" \
     "$HERE/test/$PACKAGE/UpdateClientTest.java"
 TEST_CP="$(cygpath -w "$BUILD/test-classes");$(cygpath -w "$ZXING");$(cygpath -w "$PLATFORM_JAR");$(cygpath -w "$JSCH")"
+"$JAVA" -cp "$TEST_CP" dev.entrynav2.miniaa.AudioWifiSettingTest
 "$JAVA" -cp "$TEST_CP" dev.entrynav2.miniaa.CarLinkTest
 "$JAVA" -cp "$TEST_CP" dev.entrynav2.miniaa.UpdateClientTest
 

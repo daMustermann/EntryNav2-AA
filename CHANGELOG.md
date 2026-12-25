@@ -8,15 +8,15 @@ Each version links to the commit or tag its archive was built from.
 ## [0.1.10-test.1] - 2026-12-25
 
 <!-- Flare Drive:
-Action needed: sound over Wi-Fi is now the default. To use Bluetooth audio instead, turn it off in the AA Sound Switch
-app. Android Auto now starts your phone's Assistant from the steering-wheel voice button, keeps its buttons clear on
-MINI round screens, and Mini-AA updates it from your phone.
+Action needed: sound over Wi-Fi is now the default. To use Bluetooth audio instead, turn it off in Mini-AA or the AA
+Sound Switch app. Android Auto now starts your phone's Assistant from the steering-wheel voice button, keeps its
+buttons clear on MINI round screens, and Mini-AA updates it from your phone.
 -->
 
 Action needed: sound over Wi-Fi is now on by default, and Flare Drive's off position no longer turns it off because it
-deletes the file. If you want Bluetooth audio, write `off` on a line in `/var/local/data/AA/audio-wifi` and restart
-the head unit; the AA Sound Switch app in `tools/aa-sound-switch/` writes it over SSH. Flare Drive's on position still
-works.
+deletes the file. If you want Bluetooth audio, turn it off in Mini-AA under *Ton über WLAN* or in the AA Sound Switch
+app in `tools/aa-sound-switch/`, then restart the head unit. By hand, write `off` on a line in
+`/var/local/data/AA/audio-wifi`. Flare Drive's on position still works.
 
 ### Added
 
@@ -34,7 +34,8 @@ works.
   new app build. Each screen shows what is happening and what to do next: scan the QR code under *Media*, *Android
   Auto*, *Mini-AA* in iDrive, save the car's Wi-Fi, enter the root password, install, then restart the head unit by
   holding the on/off knob on the radio for about 30 seconds. The app can save the root password encrypted on the
-  phone. The address can be entered by hand for an ENET cable, and the bundled archive covers offline use
+  phone. The address can be entered by hand for an ENET cable, and the bundled archive covers offline use. The start
+  screen's *Ton über WLAN* switch turns sound over Wi-Fi on or off without SSH
   ([updating](docs/INSTALLATION.md#updating)).
 
 ### Changed
@@ -47,8 +48,8 @@ works.
   archive for Mini-AA.
 - **Sound through Android Auto is on by default.** The `audio-wifi` file tunes it; a line `off` in the file uses
   Bluetooth instead, and `select-bt-audio` does the same when the file does not exist. Flare Drive's switch still
-  turns it on, but its off position deletes the file and leaves sound over Wi-Fi on; use the `off` line or the AA
-  Sound Switch app until Flare Drive writes it.
+  turns it on, but its off position deletes the file and leaves sound over Wi-Fi on; use the `off` line, Mini-AA's
+  *Ton über WLAN* switch or the AA Sound Switch app until Flare Drive writes it.
 - **Sound over Wi-Fi falls back to Bluetooth when the car does not take it.** When the car does not take the audio
   route or the output does not open within 15 seconds while Android Auto is on screen, the service gives the route
   back, tells the phone its sound is lost, and the iDrive app switches iDrive's source to Bluetooth audio; the next
