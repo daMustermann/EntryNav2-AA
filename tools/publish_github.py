@@ -23,7 +23,7 @@ import release_version  # noqa: E402
 
 DEFAULT_REPO = "daMustermann/EntryNav2-AA"
 CHANGELOG = ROOT / "CHANGELOG.md"
-HEADING = re.compile(r"^## \[([^\]]+)\]", re.M)
+HEADING = re.compile(r"^## \[([^\]]+)\].*$", re.M)
 LINK = re.compile(r"^\[[^\]]+\]: ", re.M)
 NOTE = re.compile(r"<!--\s*Flare Drive:(.*?)-->", re.S)
 
