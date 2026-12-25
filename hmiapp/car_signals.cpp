@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The CDS handlers: car gear, phone calls, day/night and driving mode, to the service and the hold (car_signals.hpp).
+// The CDS handlers: car gear, phone calls, day/night, driving mode and the iDrive screen, to the service and the hold
+// (car_signals.hpp).
 #include "car_signals.hpp"
 
 #include <stdio.h>
@@ -21,6 +22,8 @@ namespace app {
 namespace {
 
 const char* const kGearProperty = "driving.gear";
+// The iDrive screen shown: '{"graphicalContext":{"visibleContext":<n>,...}}'.
+const char* const kScreenProperty = "hmi.graphicalContext";
 const char* const kCallProps[2] = {"communication.callStatus0", "communication.callStatus1"};
 // Car day/night and driving mode (CDS names present in this HU's libhmiremoting).
 const char* const kDayNightProperty = "vehicle.dayNightChangeOver";
@@ -48,6 +51,20 @@ bool onGearChanged(void*, const bmw::BasicString<unsigned short>& value) {
             snprintf(msg, sizeof(msg), "gear %d", gear);
             sendToService(msg);
         }
+    }
+    return true;
+}
+
+// ---- the iDrive screen shown: logged, and told to the hold machine (its radio page, #138) ---------------------------
+int g_lastScreen = -1000;
+bool onScreenChanged(void*, const bmw::BasicString<unsigned short>& value) {
+    char text[240];
+    narrow(value, text, sizeof(text));
+    const int screen = aa::cdsIntField(text, "visibleContext", -1);
+    if (screen != g_lastScreen) {
+        g_lastScreen = screen;
+        alog("CDS %s = '%s'", kScreenProperty, text);
+        g_hold->screenChanged(screen);
     }
     return true;
 }
@@ -232,6 +249,8 @@ void subscribeCarSignals(bmw::PluginApp* app, HoldMachine& hold) {
     alog("CDS handlers for %s and %s registered", kVinProperty, kVehicleTypeProperty);
     addCdsHandler(app, kGearProperty, &onGearChanged);
     alog("CDS handler for %s registered", kGearProperty);
+    addCdsHandler(app, kScreenProperty, &onScreenChanged);
+    alog("CDS handler for %s registered", kScreenProperty);
     for (int i = 0; i < 2; ++i) {
         addCdsHandler(app, kCallProps[i], i == 0 ? &onCallStatus0 : &onCallStatus1);
         alog("CDS handler for %s registered", kCallProps[i]);

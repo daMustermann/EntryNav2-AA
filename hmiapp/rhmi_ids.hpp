@@ -11,8 +11,8 @@ namespace app {
 const unsigned kMenuState = 10;       // the app's menu
 const unsigned kHelpState = 12;       // "Help", child of the menu
 const unsigned kAaState = 13;         // inert blank state held while Android Auto is on screen (exclusivity)
-const unsigned kFlarePinState = 14;   // the speller asking the Flare Drive PIN (inputHmiState, masked PIN mode)
-const unsigned kFlarePageState = 15;  // the Flare Drive page: a text and the QR code
+const unsigned kFlarePinState = 14;   // the speller asking the Mini-AA PIN (inputHmiState, masked PIN mode)
+const unsigned kFlarePageState = 15;  // the Mini-AA page: a text and the QR code
 const unsigned kOwnPopupState = 17;   // an empty popup of the app (popupHmiState), opened by kEvOwnPopup
 // State handler kinds, as bmw::PluginApp::addHandler(state, kind, ...) takes them.
 const unsigned kHandlerFocus = 1;
@@ -34,7 +34,7 @@ const unsigned kActEntry = 2;  // entry button "Android Auto" (iDrive Media menu
 const unsigned kActStart = 21;
 const unsigned kActStop = 22;
 const unsigned kActAutostart = 24;
-const unsigned kActFlareRow = 26;  // the menu's "Flare Drive" row
+const unsigned kActFlareRow = 26;  // the menu's "Mini-AA" row
 const unsigned kActPinOk = 27;     // the speller's OK: the whole PIN, as a string
 // The speller's keystrokes. Without an inputAction the HMI never keeps the typed text, and OK sends it empty
 // (CAbstractInputHmiState::spellerCurrentInputString returns at once when the state has none: seen in the car).
@@ -60,18 +60,18 @@ const unsigned kAutostartModel = 34;
 const unsigned kStartButton = 61;
 const unsigned kStopButton = 62;  // hidden while Android Auto is stopped
 
-// ---- Flare Drive (flare_page.hpp) ----------------------------------------------------------------------------------
+// ---- Mini-AA QR page (flare_page.hpp) ----------------------------------------------------------------------------------
 const unsigned kPinResultModel = 85;    // raDataModel: the speller's text, emptied after each OK
 const unsigned kPinTitleModel = 86;     // the speller's title
 const unsigned kQrImageModel = 87;      // raImageModel: the QR code, as a PNG file
 const unsigned kFlareStatusModel = 89;  // the page's text
 const unsigned kQrImage = 72;           // the page's image component
-const unsigned kTextPinChoose = 26;     // "Choose a PIN for Flare Drive (4 to 8 digits)"
+const unsigned kTextPinChoose = 26;     // "Choose a PIN for Mini-AA (4 to 8 digits)"
 const unsigned kTextPinAgain = 27;      // "Enter the new PIN again"
-const unsigned kTextPinEnter = 28;      // "Enter the Flare Drive PIN"
+const unsigned kTextPinEnter = 28;      // "Enter the Mini-AA PIN"
 const unsigned kTextPinWrong = 29;      // "Wrong PIN. Try again"
 const unsigned kTextPinMismatch = 31;   // "The two PINs differed. Choose a PIN"
-const unsigned kTextFlareScan = 32;     // "Scan this code with Flare Drive"
+const unsigned kTextFlareScan = 32;     // "Scan the code with Mini-AA"
 const unsigned kTextFlareLocked = 33;   // "Too many wrong PINs. Try again later"
 const unsigned kTextFlareWifiOff = 34;  // "The car's Wi-Fi is off. Start Android Auto, then try again"
 const unsigned kTextFlareDriving = 35;  // "Not available while driving"

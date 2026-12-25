@@ -182,10 +182,10 @@ void launchService() {
 }
 
 // ---- control messages and state -------------------------------------------------------------------------------------
-void sendToService(const char* message) {
+bool sendToService(const char* message) {
     const int error = sendControl(contract::kControlName, message);
     if (error == ECONNREFUSED) {
-        return;  // no service holds the name: nothing to tell it, and nothing wrong
+        return false;  // no service holds the name: nothing to tell it, and nothing wrong
     }
     if (error != g_sendError) {
         if (error) {
@@ -196,6 +196,7 @@ void sendToService(const char* message) {
         }
         g_sendError = error;
     }
+    return error == 0;
 }
 
 ServiceState readServiceState() {
@@ -203,13 +204,14 @@ ServiceState readServiceState() {
     FILE* f = fopen(contract::kStateFile, "r");
     if (f) {
         char st[24] = "";
-        int pid = 0, ov = 0;
-        int n = fscanf(f, "%23s %d %d", st, &pid, &ov);
+        int pid = 0, ov = 0, audio = 1;
+        int n = fscanf(f, "%23s %d %d %d", st, &pid, &ov, &audio);
         fclose(f);
         if (n >= 2 && pidAlive(pid)) {
             strcpy(d.state, st);
             d.pid = pid;
             d.overlay = (n >= 3) ? ov : 0;
+            d.wifiAudio = (n >= 4) ? audio : 1;
             return d;
         }
         unlink(contract::kStateFile);  // left by a service that is gone

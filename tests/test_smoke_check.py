@@ -108,7 +108,7 @@ def main():
     fails(report(app=stopped), "source readings stopped", "readings stopped")
     fails(report(app=GOOD_APP[:-2]), "no switch to another source", "no switch and back")
     fails(report(app=[], service=[]), "no start of the iDrive app", "logging off")
-    # Without the cluster player (no audio-wifi), its checks are not asked for.
+    # Without the cluster player (sound over Wi-Fi off), its checks are not asked for.
     plain = [line for line in GOOD_APP if "cluster player" not in line]
     check(failed(report(app=plain)) == [], f"no cluster player: {failed(report(app=plain))}")
     # A persistent service log may carry an earlier boot's stall or session before a monotonic clock reset.

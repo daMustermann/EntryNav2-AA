@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-"""Build the release archive: artifacts/aa-entrynav-<version>-armhf.tar, ready to copy to the head unit.
+"""Build the release archive: artifacts/entrynav2-aa-<version>-armhf.tar, ready to copy to the head unit.
 
 Its files sit at the paths they take on the car (opt/aa/..., opt/hmi/data/ro/Plugins/AAEntryNav/...), with MD5SUMS
 checkable by the car's BusyBox before and after the copy, and setup.sh at the top, which checks and installs them
@@ -98,7 +98,7 @@ def release_files(version: str) -> dict:
 
 def main() -> None:
     version = (ROOT / "VERSION").read_text().strip()
-    top = f"aa-entrynav-{version}"
+    top = f"entrynav2-aa-{version}"
     # Every file carries the commit's time, so the same commit always packs the same bytes.
     committed = subprocess.run(["git", "log", "-1", "--format=%ct"], cwd=ROOT, capture_output=True, text=True)
     if committed.returncode or not committed.stdout.strip().isdigit():

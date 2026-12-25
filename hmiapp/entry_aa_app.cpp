@@ -21,8 +21,9 @@
 //   service_link   the supervisor /opt/aa/evo-trial, control messages, the service's state, the stop sequence
 //   car_signals    gear, phone calls, day/night and driving mode from the car's CDS
 //   hold_machine   iDrive kept on the blank state while Android Auto is on screen (pure, tested on the PC)
-//   bt_audio       iDrive's own source switch to Bluetooth audio as the phone connects (when, in bt_audio_plan)
-//   flare_page     the Flare Drive row: PIN, then a QR code with the car's Wi-Fi for the Flare Drive phone app
+//   bt_audio       iDrive's own source switch to Bluetooth audio while Android Auto is on screen (when, in
+//   bt_audio_plan) flare_page     the Flare Drive row: PIN, then a QR code with the car's Wi-Fi for the Flare Drive
+//   phone app
 // Uninstall: delete the plugin folder and reboot.
 #include <dlfcn.h>
 #include <stdint.h>
@@ -53,6 +54,7 @@
 #include "rhmi_ids.hpp"
 #include "service_link.hpp"
 #include "service_state.hpp"
+#include "voice_key.hpp"
 
 namespace evo {
 namespace app {
@@ -92,22 +94,27 @@ public:
         return true;
     }
     void removeAppKey() override { unlink(contract::kAppKeyFile); }
+    bool hardKeyAge(long* ageS) override {
+        struct stat st;
+        if (stat(contract::kHardKeyFile, &st) != 0) {
+            return false;
+        }
+        *ageS = static_cast<long>(time(nullptr) - st.st_mtime);  // both from the car's clock
+        return true;
+    }
 };
 AppHoldIo g_holdIo;
 HoldMachine g_hold(g_holdIo);
 BtAudioPlan g_btAudio;
 
-// select-bt-audio present, and no sound over Wi-Fi (which does not use Bluetooth).
-bool bluetoothAudioWanted() {
-    return access(contract::kSelectBtAudio, F_OK) == 0 && access(contract::kAudioWifi, F_OK) != 0;
-}
-
-// As the phone connects: iDrive's sound to Bluetooth audio. The hold machine is told first, so iDrive opening its
-// Bluetooth audio screen under Android Auto is held, not taken for a hard key.
+// When Android Auto is on screen: iDrive's sound to Bluetooth audio while the service uses Bluetooth, not sound over
+// Wi-Fi. The hold machine is told first, so iDrive opening its Bluetooth audio screen under Android Auto is held, not
+// taken for a hard key.
 void switchToBluetoothAudio(const ServiceState& d, long now) {
     const bool session = d.pid > 0 && d.is("connected");
+    const bool shown = session && d.onScreen();
     const bool busy = callActive() || lastGear() == kReverseGear;
-    switch (g_btAudio.poll(session, session && bluetoothAudioWanted(), busy, now)) {
+    switch (g_btAudio.poll(shown, session && !d.wifiAudio, busy, now)) {
         case BtAudioPlan::kSwitch: {
             g_hold.expectScreenChange(now);
             const char* why = "";
@@ -116,7 +123,7 @@ void switchToBluetoothAudio(const ServiceState& d, long now) {
             break;
         }
         case BtAudioPlan::kGiveUp:
-            alog("bluetooth audio: not switched, a call or reverse gear lasted %d s after the phone connected",
+            alog("bluetooth audio: not switched, a call or reverse gear lasted %d s after Android Auto came on screen",
                  BtAudioPlan::kWaitS);
             break;
         case BtAudioPlan::kNothing:
@@ -126,7 +133,7 @@ void switchToBluetoothAudio(const ServiceState& d, long now) {
 
 // iDrive's focus on the blank state, our menu or its Help page, handed to the hold machine.
 bool onAaFocus(void*, const bmw::Parcel& p) {
-    g_hold.aaFocus(parcelBool(p));
+    g_hold.aaFocus(parcelBool(p), monoSeconds());
     return true;
 }
 bool onAaVisible(void*, const bmw::Parcel& p) {
@@ -393,6 +400,28 @@ void subscribeRun(void*) {
     subscribeCarSignals(g_runApp, g_hold);
 }
 
+// ---- the steering wheel's voice key (voice_key.hpp) ---------------------------------------------------------------
+// On iDrive's thread, inside its dispatcher: at a press, iDrive's voice dialog set aside while Android Auto is on
+// screen (given back otherwise); the release of a short press then told to the service, which asks the phone for its
+// Assistant. Each event of the voice key logged, 30 at most.
+unsigned g_voiceLogs = 0;
+VoiceKeyPress g_voicePress;
+void onVoiceKey(int event) {
+    int atPress = -1;
+    if (event == kVoiceDown) {
+        atPress = voiceKeyDialogAtPress(readServiceState().onScreen());
+    }
+    const bool ask = g_voicePress.onEvent(event, dialogReleaseIsOurs(atPress));
+    const bool sent = ask && sendToService("voice");
+    if (++g_voiceLogs <= 30) {
+        alog("steering wheel voice key: %s%s%s%s", voiceKeyEventName(event), atPress >= 0 ? ", " : "",
+             atPress >= 0 ? dialogAtPressName(atPress) : "",
+             !ask   ? ""
+             : sent ? ", the Assistant asked of the service"
+                    : ", the Assistant not asked: service unreachable");
+    }
+}
+
 // ---- the app object -------------------------------------------------------------------------------------------------
 bool appOnInit(bmw::PluginApp* self) {
     alog("onInit: begin");
@@ -409,6 +438,7 @@ bool appOnInit(bmw::PluginApp* self) {
     addStateHandler(self, kAaState, kHandlerVisible, &onAaVisible);
     g_initTime = monoSeconds();
     bool ok = self->onInit();
+    armVoiceKeyHook(&onVoiceKey);
     alog("onInit: handlers registered, base onInit -> %d, start automatically %s", static_cast<int>(ok),
          autostartOn() ? "on" : "off");
     g_runApp = self;
@@ -430,6 +460,7 @@ void appOnError(bmw::PluginApp*, unsigned code, const bmw::BasicString<char>& te
 void appOnFinalize(bmw::PluginApp* self) {
     alog("onFinalize");
     g_runApp = nullptr;
+    disarmVoiceKeyHook();
     self->onFinalize();
 }
 
@@ -459,7 +490,7 @@ bmw::PluginApp* createApp(bmw::IDispatcher& dispatcher, const char* name, const 
     rememberHmiMainThread();  // hmi_affinity.hpp
     captureHmiQueue();
     captureVariantServer();  // the same: the plugin cache it comes from is per thread (car_coding.hpp)
-    captureClusterPlayer();  // the same, and active with audio-wifi (cluster_player.hpp)
+    captureClusterPlayer();  // the same, and active with sound over Wi-Fi (cluster_player.hpp)
     if (clusterPlayerInstalled()) {
         captureHmiThread(&hmiThreadJob);  // the same: getHmiProcUnit answers there (hmi_thread.hpp)
         coverInstall();                   // the same: CarPlay's screens live there (cover_art.hpp)
@@ -474,6 +505,7 @@ bmw::PluginApp* createApp(bmw::IDispatcher& dispatcher, const char* name, const 
 
 void destroyApp(void* app) {
     alog("destroy(%p)", app);
+    disarmVoiceKeyHook();  // before HmiMain3D unloads the library
     coverRelease();
     releaseClusterPlayer();  // whatever happens next: the library may go, and CarPlay's player calls into it
     closeAppStep();

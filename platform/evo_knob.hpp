@@ -67,14 +67,10 @@ const uint8_t kCcsFallbackShadows[] = {0x02, 0x10, 0x12, 0x14};
 // Status = 1 byte: 0 released, 1 pressed, 3 no information. Returns 1 / 0, or -1 otherwise.
 const uint16_t kMflTelephoneFkt = 0x400;
 int decodeTelephoneButton(const VmostMsgView& m);
-// The steering wheel voice button, PTTButton1 0x512, read the same way (seen on the car with tools/evo_mfl.cpp).
+// The steering wheel voice button, PTTButton1 0x512, read the same way (seen on the car with tools/evo_mfl.cpp), for
+// the log only: the key reaches Android Auto through the iDrive app's hook (hmiapp/voice_key.hpp, "voice"), not
+// through this vMOST copy.
 const uint16_t kMflVoiceFkt = 0x512;
-// How long the voice button is held before Android Auto's assistant starts. HmiMain3D's
-// CHmiControlElementsMFLController::onPTTButtonStatus starts a 750 ms timer on a press: a release before it starts
-// BMW's voice control ("PTT pressed. Starting Dialog..."), which on this car only says the function is not available;
-// after it, BMW's voice control ignores the press ("Ignoring because of long press!"). Both read the same messages,
-// so 50 ms above BMW's limit keeps a press from going to both.
-const uint32_t kVoiceHoldMs = 800;
 int decodeVoiceButton(const VmostMsgView& m);
 // The steering wheel roller, RotarySteps 0x15.02 0xC30 (platform/wheel_roller.hpp): its steps, positive down iDrive's
 // lists (next), negative up (previous); 0 for no movement or another message.
@@ -162,11 +158,12 @@ public:
     // The cluster shows a menu of previous and next (the iDrive app's cluster player): a push after a roll keeps that
     // direction for the next push (WheelSkip::pushed).
     void setWheelRepeat(bool v) { wheelRepeat_ = v; }
+    // The steering wheel's voice key pressed with Android Auto on screen (the iDrive app's hook, "voice"), on the
+    // control thread: a press and release of Android Auto's SEARCH key, while input is forwarded and no call runs.
+    void voiceKey();
     void stop();
     void summary() const;
     void onMessage(const VmostMsgView& m);  // called from the vMOST callback, on our thread
-    // Time-driven keys: the voice button once it has been held kVoiceHoldMs. Every 100 ms from the reading loop.
-    void onTick(uint32_t nowMs);
     // PC tests only: decoding/forwarding without vmostd (start() is never called).
     void attachForTest(InputMode mode, Callback cb, void* user) {
         mode_ = mode;
@@ -214,14 +211,12 @@ private:
     std::atomic<bool> phoneToIdrive_;
     std::atomic<bool> wheelRepeat_;
     bool telDown_;
-    bool voiceDown_;
-    bool voiceSent_;         // this hold has reached Android Auto
-    uint32_t voiceSinceMs_;  // when the voice button went down (monoMs)
     WheelSkipCallback wheelCb_;
     void* wheelUser_;
     WheelSkip wheel_;  // knob thread only
     bool rollerDown_;  // the roller is pushed in
     unsigned wheelLogs_;
+    unsigned voiceLogs_;
     uint8_t pushPrev_[8];
     unsigned volumeSteps_;
     aa::CcsDecoder decoder_;

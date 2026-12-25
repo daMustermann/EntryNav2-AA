@@ -25,7 +25,8 @@ constexpr char kKombiOff[] = "/var/local/data/AA/kombi-off";          // present
 constexpr char kKombiShown[] = "/var/local/data/AA/kombi-nav.shown";  // an arrow may still be on the cluster
 constexpr char kPhoneGps[] = "/var/local/data/AA/gps-telephone";      // present: the phone keeps its own GPS
 constexpr char kVehicle[] = "/var/local/data/AA/vehicle";             // model=... and year=... told to the phone
-constexpr char kAudioWifi[] = "/var/local/data/AA/audio-wifi";        // present: sound over Wi-Fi (evo_audio.hpp)
+// Sound over Wi-Fi settings (evo_audio.hpp): on by default, a line "off" uses Bluetooth. Empty means the defaults.
+constexpr char kAudioWifi[] = "/var/local/data/AA/audio-wifi";
 // present as the service starts: the cluster gets a graph of the next manoeuvre only, the first 14 requests of the
 // captured route (kombi_graph.hpp). For a G01 with cluster software 146, which refuses the route's second road with
 // 0x26 and so shows no arrow.
@@ -36,8 +37,8 @@ constexpr char kUsb[] = "/var/local/data/AA/usb";  // present: Android Auto also
 // present: no wireless Android Auto. The car's Bluetooth and Wi-Fi hotspot are left untouched and only the cable is
 // used, so it needs kUsb; without kUsb the supervisor starts nothing.
 constexpr char kWirelessOff[] = "/var/local/data/AA/wireless-off";
-// present: as the phone connects, the iDrive app switches iDrive's sound to Bluetooth audio (hmiapp/bt_audio.hpp). Not
-// with kAudioWifi.
+// present without kAudioWifi: use Bluetooth instead of sound over Wi-Fi. With sound over Bluetooth the iDrive app
+// switches iDrive's audio source to Bluetooth whenever Android Auto comes on screen (hmiapp/bt_audio.hpp).
 constexpr char kSelectBtAudio[] = "/var/local/data/AA/select-bt-audio";
 // The PIN of the Flare Drive page, as a salted hash, and the wrong PINs in a row (hmiapp/pin_lock.hpp). Deleting it
 // lets the next person to open the page choose a new PIN.
@@ -56,6 +57,7 @@ constexpr char kServiceDir[] = "/tmp/aa-entrynav-service";
 constexpr char kServiceStop[] = "/tmp/aa-entrynav-service/STOP";  // created by the app: the supervisor stops
 constexpr char kStateFile[] = "/tmp/aa-entrynav-state";           // "state pid overlay", written by the service
 constexpr char kAppKeyFile[] = "/tmp/aa-entrynav-appkey";         // a key that also moved iDrive went to AA
+constexpr char kHardKeyFile[] = "/tmp/aa-entrynav-hardkey";       // a key left to iDrive: its time is the file's
 constexpr char kMediaJumpFile[] = "/tmp/aa-entrynav-media";       // MEDIA over iDrive: the app shows AA
 constexpr char kDayNightFile[] = "/tmp/aa-entrynav-daynight";     // day or night, written by the app
 constexpr char kCarFile[] = "/tmp/aa-entrynav-car";               // the car's own details, by the app

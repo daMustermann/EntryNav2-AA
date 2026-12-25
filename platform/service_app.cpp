@@ -173,6 +173,13 @@ ServiceApp::Turn ServiceApp::turn(bool service) {
     pendingMediaKey = false;
     t.idleForAdvert = !tcpPreparing && !t.active && (service || (!sppLinks && !tcpLinks));
     pthread_mutex_unlock(&mu);
+    // The picture's real visibility, whatever hid or showed it (show/hide, hard key, video focus, reverse, session
+    // end): sound over Wi-Fi asks the route again when Android Auto comes back, and only gives up while it is shown.
+    if (t.onScreen) {
+        audio.screenShown();
+    } else {
+        audio.screenHidden();
+    }
     if (gaveUp) {
         ELOG("ServiceApp",
              "no \"show\" from the iDrive app after %u s aside: Android Auto comes up by itself, and "
@@ -285,11 +292,32 @@ void ServiceApp::volumeLevel(const VolumeLevel& level, void* user) {
     }
 }
 
+static void writeKeyFile(const char* path, const char* word, const char* name) {
+    char line[96], tmp[128];
+    const int n = snprintf(line, sizeof(line), "%s %s\n", word, name);
+    if (n <= 0 || n >= static_cast<int>(sizeof(line))) {
+        return;
+    }
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    const int fd = replaceTmpFile(tmp, 0644);  // never through a link someone left in /tmp (tmp_file.hpp)
+    if (fd < 0) {
+        return;
+    }
+    const bool written = write(fd, line, static_cast<size_t>(n)) == n;
+    close(fd);
+    if (written) {
+        rename(tmp, path);
+    }
+}
+
 // Hard key iDrive acts on (MENU, MEDIA, NAV, MAP, COM; not forwarded to the phone): the picture steps aside at
 // once, so the result does not depend on timing (observed on the car otherwise: iDrive sometimes came back,
 // sometimes not). If iDrive stays on the blank Android Auto page the iDrive app opens its main menu. The Android
 // Auto row brings the phone back.
 void ServiceApp::hardKey(const char* name, void* user) {
+    // Every key left to iDrive, whatever it does next: the iDrive app tells iDrive leaving its blank state for a key
+    // from iDrive raising one of its screens by itself (its radio page, when the tuner follows the station, #138).
+    writeKeyFile(contract::kHardKeyFile, "hardkey", name);
     // OPTION opens the Android Auto menu of the iDrive app (Stop, start automatically): see the app's hold logic.
     // NAV and MEDIA always go to Android Auto (appKey); COM reaches here only during a call.
     static const char* const leave[] = {"MENU", "MAP", "COM", "OPTIONS"};
@@ -455,6 +483,9 @@ void ServiceApp::command(const ControlCommand& c, void* user) {
     if (mediaKey) {
         ELOG("ServiceApp", "Android Auto shown for MEDIA: its media app opens");
     }
+    if (c.verb == "voice" && a->knob) {  // the iDrive app's steering wheel voice key hook, outside mu
+        a->knob->voiceKey();
+    }
     if (c.verb == "clusterskip") {
         const bool on = c.arg != 0;
         if (a->clusterSkips.exchange(on) != on) {
@@ -616,6 +647,15 @@ void ServiceApp::track(const aa::TrackInfo& info, void*) {
     }
 }
 
+void ServiceApp::audioUnavailable(void* user) {
+    ServiceApp* a = static_cast<ServiceApp*>(user);
+    if (a->session.isActive()) {
+        a->session.postAudioFocusLoss();
+    }
+    ELOG("ServiceApp",
+         "sound over Wi-Fi not available: the phone is told its sound is lost; iDrive switches to Bluetooth audio");
+}
+
 void ServiceApp::ended(void* user) {
     ServiceApp* a = static_cast<ServiceApp*>(user);
     // No stop()/join here: this callback runs on the AA session thread.
@@ -763,6 +803,12 @@ bool ServiceApp::startSession(int fd, void* user, bool cable) {
     pthread_mutex_unlock(&a->mu);
     if (aside) {
         ELOG("ServiceApp", "Android Auto starts aside: the iDrive app shows it once iDrive is on its page");
+    }
+    if (!a->audio.usable()) {
+        // Sound over Wi-Fi is off or failed this run: the next session's description leaves out the audio sinks, so
+        // the phone sends its sound over Bluetooth. Safe here: the previous session was joined above.
+        a->session.setAudioCallbacks(nullptr, nullptr, nullptr);
+        a->session.setAckMediaWhenPlayed(false);
     }
     bool started = a->session.start(fd);
     if (!started) {

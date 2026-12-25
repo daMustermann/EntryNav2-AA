@@ -38,6 +38,8 @@ HoldMachine::HoldMachine(HoldIo& io)
       waitSince_(0),
       askedAt_(0),
       asks_(0),
+      sourceList_(kListNone),
+      sourceListAt_(0),
       inCall_(false),
       callEnd_(0),
       gear_(kGearUnknown),
@@ -45,6 +47,9 @@ HoldMachine::HoldMachine(HoldIo& io)
       gearPending_(false),
       gearPendingSince_(0),
       driveModeAt_(0),
+      screen_(kScreenUnknown),
+      radioBacks_(0),
+      radioSince_(0),
       serviceReachable_(false) {
     memset(prevState_, 0, sizeof(prevState_));
     strcpy(prevState_, "idle");
@@ -106,6 +111,12 @@ void HoldMachine::releaseGear(const char* why) {
 
 void HoldMachine::driveModeChanged(long now) {
     driveModeAt_ = now;
+}
+
+// Only kept for a departure from the blank state: forgotten each time it shows again, so a screen seen before Android
+// Auto was opened cannot pass for the one iDrive raises later.
+void HoldMachine::screenChanged(int screen) {
+    screen_ = screen;
 }
 
 // ---- events 52 and 51 -----------------------------------------------------------------------------------------------
@@ -201,10 +212,120 @@ bool HoldMachine::keepForAppKey(const char* why, long now) {
     return true;
 }
 
+// A key was left to iDrive just before it opened `what` (the service's file): the driver's choice.
+bool HoldMachine::hardKeyRecent(const char* what, bool log) {
+    long age = 0;
+    if (!io_.hardKeyAge(&age) || age < 0 || age > kHardKeyS) {  // dated after now: not recent (appKeyRecent)
+        return false;
+    }
+    if (log) {
+        say("hold: iDrive's %s %ld s after a key left to iDrive: the driver's choice", what, age);
+    }
+    return true;
+}
+
+// iDrive raised its FM station page (tuner following the station, #138), or its Media/Radio list (the car having just
+// built the phone's music route while sound plays over Wi-Fi) without a key: back to the blank state at once, a
+// bounded number of times per window so a page raised over and over cannot start a fight. A key just before is the
+// driver's choice: the hard key step aside. With sound over Bluetooth, the Media/Radio list is an ordinary screen.
+bool HoldMachine::winBackRaisedScreen(long now, bool phoneAudio) {
+    if (screen_ == kMediaListScreen && !phoneAudio) {
+        return false;
+    }
+    if (screen_ != kRadioStationScreen && screen_ != kMediaListScreen) {
+        return false;
+    }
+    const char* const what = screen_ == kRadioStationScreen ? "radio page" : "Media/Radio list";
+    if (hardKeyRecent(what, !leftSeen_)) {
+        return false;
+    }
+    if (!radioSince_ || now - radioSince_ >= kRadioWindowS) {
+        radioSince_ = now;
+        radioBacks_ = 0;
+    }
+    if (radioBacks_ >= kRadioBacksMax) {
+        if (!leftSeen_) {
+            say("hold: iDrive's %s again, %d times in %d s: Android Auto steps aside this time", what, radioBacks_,
+                kRadioWindowS);
+        }
+        return false;
+    }
+    ++radioBacks_;
+    leftSeen_ = 0;
+    holdTries_ = 0;
+    menuRouteTries_ = 0;
+    popupTried_ = false;
+    say("hold: iDrive raised its %s (screen %d) without a key: back to state %u, %d of %d in %d s", what, screen_,
+        kAaState, radioBacks_, kRadioBacksMax, kRadioWindowS);
+    fireHold("iDrive raised a screen by itself", now);
+    return true;
+}
+
+// MEDIA went to Android Auto, and iDrive opened its short list of sources over the blank state, which stays visible:
+// only the focus is lost.
+bool HoldMachine::listCovers() const {
+    return holding_ && blankShown() && !aaFocused_ && !inCall_ && !cameraUp() && !underPopup_ && !popup_.active();
+}
+
+// Closed the way iDrive lets an app act over one of its popups (bringIdrive), one try per press.
+bool HoldMachine::openOverSourceList(long now) {
+    if (sourceList_ != kListNone || screen_ != kSourceListScreen || popupOpen_ || !appKeyRecent()) {
+        return false;
+    }
+    io_.removeAppKey();
+    sourceList_ = kListCovered;
+    sourceListAt_ = now;
+    openOwnPopup(now);
+    say("hold: iDrive's list of sources over Android Auto's page: our own popup opened (event %u) to ask under it",
+        kEvOwnPopup);
+    return true;
+}
+
+void HoldMachine::askUnderOwnPopup(long now) {
+    holdTime_ = now;
+    aaSeen_ = false;
+    io_.triggerEvent(kEvHoldAa);
+    closeOwnPopup();
+    say("hold: event %u -> state %u asked under our own popup over iDrive's source list, popup closed", kEvHoldAa,
+        kAaState);
+}
+
+// The steps after it, at each poll; the first one too when the service wrote its app key file after the focus changed.
+// True while they run: the list is not a popup to step aside for yet. overlay: Android Auto on screen, and it already
+// was at the previous poll.
+bool HoldMachine::closeSourceList(bool overlay, long now) {
+    if (!overlay || !listCovers()) {
+        if (sourceList_ == kListCovered) {
+            closeOwnPopup();
+        }
+        sourceList_ = kListNone;
+        return false;
+    }
+    if (sourceList_ == kListNone) {
+        return openOverSourceList(now);
+    }
+    if (sourceList_ == kListCovered) {
+        if (now - sourceListAt_ > 1) {  // whole seconds: at least one
+            sourceList_ = kListAsked;
+            sourceListAt_ = now;
+            askUnderOwnPopup(now);
+        }
+        return true;
+    }
+    if (now - sourceListAt_ < kSourceListS) {
+        return true;
+    }
+    sourceList_ = kListNone;
+    // Gone, another iDrive screen in its place: no step aside for the list. A popup still there at the next poll is
+    // one like any other.
+    return !stillShows(kSourceListScreen);
+}
+
 // ---- iDrive's focus -------------------------------------------------------------------------------------------------
-void HoldMachine::aaFocus(bool focused) {
+void HoldMachine::aaFocus(bool focused, long now) {
     aaFocused_ = focused;
     if (focused) {
+        screen_ = kScreenUnknown;
         // The blank state has the focus: it is shown, whatever visibility notification was or was not sent. The hold
         // worked, so its tries start over (a focus lost and given back without "visible" used them up for good, and
         // the next BACK then left the menu under Android Auto for the rest of the session).
@@ -217,11 +338,15 @@ void HoldMachine::aaFocus(bool focused) {
         holdGaveUp_ = false;
         underPopup_ = false;
         closeOwnPopup();  // reached another way (our menu opened late): left open, it would take the focus
+        sourceList_ = kListNone;
         releaseGear("the blank state has the focus again");
     } else {
         backAsked_ = false;
     }
     say("hold: state %u focus -> %d", kAaState, static_cast<int>(focused));
+    if (screen_ == kSourceListScreen && listCovers() && io_.readService().onScreen()) {
+        openOverSourceList(now);
+    }
     if (focused && hideSent_) {
         // A screen that made Android Auto step aside (park distance control without reverse) can give the focus back
         // with no "visible" notification: that is iDrive back on the Android Auto screen too. Not after a step aside
@@ -248,6 +373,7 @@ void HoldMachine::backToBlank() {
 void HoldMachine::aaVisible(bool visible, long now) {
     aaVisible_ = visible;
     if (visible) {
+        screen_ = kScreenUnknown;
         aaSeen_ = true;
         holdTries_ = 0;
         menuRouteTries_ = 0;
@@ -459,6 +585,9 @@ void HoldMachine::poll(const ServiceState& service, long now) {
     const bool rose = overlay && !prevOverlay_, fell = !overlay && prevOverlay_;
     prevOverlay_ = overlay;
     const bool blank = blankShown();
+    if (closeSourceList(overlay && !rose && !fell, now)) {
+        return;
+    }
     // Covered: the blank state is still shown but none of our states has the focus (an iDrive popup over it). Not
     // while the blank state, taken under our own popup, has not had the focus yet: what refused our pages is still on
     // top of it, and it is not a popup the driver can see.
@@ -493,6 +622,7 @@ void HoldMachine::poll(const ServiceState& service, long now) {
     }
     if (fell) {
         closeOwnPopup();  // opened to hold Android Auto, which is gone
+        sourceList_ = kListNone;
         // Android Auto stepped aside by itself (phone's exit icon, signal lost) while iDrive shows our blank state:
         // give the driver the iDrive main menu. Not in reverse, not when a hard key already took iDrive elsewhere.
         if (blank && !aaFocused_ && !cameraUp()) {
@@ -634,6 +764,9 @@ void HoldMachine::poll(const ServiceState& service, long now) {
     // A hard key (MENU / MEDIA / NAV / COM / MAP / OPTION) took iDrive elsewhere, the way MENU leaves native CarPlay:
     // Android Auto steps aside; the Android Auto entry brings it back. Confirmed on a second poll.
     if (keepForAppKey("key went to Android Auto (poll)", now)) {
+        return;
+    }
+    if (winBackRaisedScreen(now, service.wifiAudio != 0)) {
         return;
     }
     if (!leftSeen_ || now - leftSeen_ > 3) {

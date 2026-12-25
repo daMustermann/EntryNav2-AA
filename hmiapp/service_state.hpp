@@ -13,9 +13,11 @@ struct ServiceState {
     int pid;         // > 0: the session process; -1: starting, or answering without a state file; 0: not running
     int overlay;     // 1: Android Auto is on screen (knob and touch go to the phone); 2: connected, and waiting
                      // aside for this app's "show" (the app asked for that with "await")
+    int wifiAudio;   // 1: the service plays the phone's sound over Wi-Fi; 0: Bluetooth (off or unavailable)
 
-    ServiceState() : pid(0), overlay(0) { strcpy(state, "idle"); }
-    ServiceState(const char* name, int processId, int onScreen) : pid(processId), overlay(onScreen) {
+    ServiceState() : pid(0), overlay(0), wifiAudio(1) { strcpy(state, "idle"); }
+    ServiceState(const char* name, int processId, int onScreen, int audio = 1)
+        : pid(processId), overlay(onScreen), wifiAudio(audio) {
         strncpy(state, name, sizeof(state) - 1);
         state[sizeof(state) - 1] = 0;
     }

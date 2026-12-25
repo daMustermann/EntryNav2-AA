@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The car's CDS properties the app follows: gear, the two phone lines, day/night, driving mode. Each change goes to
-// the hold machine, and all but the driving mode to the service as a control message.
+// The car's CDS properties the app follows: gear, the iDrive screen, the two phone lines, day/night, driving mode.
+// Each change goes to the hold machine, and all but the screen and driving mode to the service as a control message.
 //   driving.gear                     "gear <n>": in reverse the camera shows and Android Auto steps aside
+//   hmi.graphicalContext             visibleContext: logged, and told to the hold (its radio page, screen 523)
 //   communication.callStatus0 / 1    "call 1" / "call 0": the phone keys follow iDrive's call
 //   vehicle.dayNightChangeOver       "daynight <n>" (1 day, 2 night), also written to /tmp/aa-entrynav-daynight
 //   driving.mode / driving.mode35up  a real change between two valid modes only: the hold machine sends "drivemode"

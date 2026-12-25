@@ -6,6 +6,7 @@
 // clang-format off
 #include "alps_spp.hpp"
 #include "audio_route.hpp"
+#include "audio_wifi_setting.hpp"
 #include "evo_ap.hpp"
 #include "evo_video.hpp"
 #include "evo_touch.hpp"
@@ -253,12 +254,18 @@ int main(int argc, char** argv) {
     if (!cableOnly) {
         app.server.setHotspotAddress(app.ap.ip);  // listening address and the subnet a phone must come from
     }
-    // Sound over Wi-Fi only with its settings file, and only if the car's sound library loads: else the phone is told
+    // Sound over Wi-Fi is on by default: the settings file tunes it, a line "off" (or select-bt-audio without a
+    // settings file) keeps sound on Bluetooth. Without the car's sound library or a failed start the phone is told
     // about no media sink and its sound stays on the car's Bluetooth.
     evo::AudioSettings audioSettings;
+    evo::loadAudioSettings(evo::contract::kAudioWifi, audioSettings);
+    audioSettings.enabled = evo::audioWifiSelected(evo::contract::kAudioWifi, evo::contract::kSelectBtAudio);
     app.audio.setMediaPlayed(onMediaPlayed, &app.session);
-    const bool wifiAudio =
-        evo::loadAudioSettings(evo::contract::kAudioWifi, audioSettings) && app.audio.start(audioSettings);
+    app.audio.setUnavailable(evo::ServiceApp::audioUnavailable, &app);
+    const bool wifiAudio = audioSettings.enabled && app.audio.start(audioSettings);
+    if (!audioSettings.enabled) {
+        ELOG("Main", "sound over Wi-Fi off in the settings: media over the BMW Bluetooth source");
+    }
     if (wifiAudio) {
         app.session.setAudioCallbacks(evo::EvoAudio::onData, evo::EvoAudio::onStream, &app.audio);
         // The phone's music is acked as the car plays it: about 0.4 s of it then waits here, against a pause on the
@@ -434,9 +441,9 @@ int main(int argc, char** argv) {
             // On the cable alone, nothing happens until a phone is plugged in: "waiting", not "connecting".
             const bool waiting = cableOnly && !app.usbPhone && !app.usbBusy;
             const char* state = turn.active ? "connected" : waiting ? "waiting" : "connecting";
-            // overlay 1: on screen; 2: connected and aside, waiting for the iDrive app's "show"
-            // (hmiapp/service_state.hpp).
-            control.writeState(state, turn.onScreen ? 1 : (turn.asks ? 2 : 0));
+            // overlay 1: on screen; 2: connected and aside, waiting for the iDrive app's "show"; audio 1: sound
+            // over Wi-Fi active, 0: Bluetooth (hmiapp/service_state.hpp).
+            control.writeState(state, turn.onScreen ? 1 : (turn.asks ? 2 : 0), app.audio.usable() ? 1 : 0);
             app.watchApp();
         }
         if (failed) {

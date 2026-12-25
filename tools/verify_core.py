@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Check that every source file says whose it is.
 
-A file still holding code from earlier projects carries their licence line; a file written for AA-EntryNav carries the
+A file still holding code from earlier projects carries their licence line; a file written for EntryNav2-AA carries the
 project's copyright. While any file of the first kind is left, NOTICE.md must keep the licence's URL and both required
 notices, which every copy of that code has to carry.
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = "SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0"
 OWN = re.compile(r"Copyright \(c\) 20\d\d CallMeLewis")
-SOURCE_DIRS = ("core", "platform", "hmiapp", "tools", "tests", "toolchain")
+SOURCE_DIRS = ("core", "platform", "hmiapp", "mini-aa", "tools", "tests", "toolchain")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".py", ".sh"}
 # Data neither project wrote: these files say where they come from instead of carrying a copyright.
 THIRD_PARTY = {"core/include/dhu_sdp.h", "core/include/hu_certificate.h"}

@@ -37,9 +37,9 @@ bool parseControlCommand(const char* data, size_t len, ControlCommand& out) {
     if (n < 1 || n > 2) {
         return false;
     }
-    static const char* const known[] = {"ping",  "show", "hide",        "quit",      "gear",
-                                        "await", "pdc",  "daynight",    "drivemode", "call",
-                                        "popup", "skip", "clusterskip", "carsource", "alive"};
+    static const char* const known[] = {"ping",  "show",        "hide",      "quit",      "gear", "voice",
+                                        "await", "pdc",         "daynight",  "drivemode", "call", "popup",
+                                        "skip",  "clusterskip", "carsource", "alive"};
     bool ok = false;
     for (unsigned i = 0; i < sizeof(known) / sizeof(known[0]); ++i) {
         if (!strcmp(verb, known[i])) {
@@ -132,12 +132,12 @@ void EvoControl::stop() {
     }
 }
 
-void EvoControl::writeState(const char* state, int overlay) {
+void EvoControl::writeState(const char* state, int overlay, int audio) {
     if (stateFile_.empty()) {
         return;
     }
     char line[64];
-    snprintf(line, sizeof(line), "%s %d %d\n", state, static_cast<int>(getpid()), overlay);
+    snprintf(line, sizeof(line), "%s %d %d %d\n", state, static_cast<int>(getpid()), overlay, audio);
     const uint32_t now = monoMs();
     if (last_ == line && now - lastWriteMs_ < 5000) {
         return;

@@ -1,6 +1,6 @@
 # Installing by hand
 
-[Flare Drive](https://github.com/CallMeLewis/flare-drive-app) installs AA-EntryNav for you. This guide does the same job over SSH with `setup.sh`, the script that comes
+The **Mini-AA** Android app installs EntryNav2-AA for you, and [Flare Drive](https://github.com/CallMeLewis/flare-drive-app) still works with the same files. This guide does the same job over SSH with `setup.sh`, the script that comes
 in every release archive. The script adds two folders to the head unit's system partition, `/opt/aa` and
 `/opt/hmi/data/ro/Plugins/AAEntryNav`, and replaces none of BMW's files. It makes the partition writable only after
 every check has passed, and only for the few seconds the copy takes.
@@ -19,7 +19,7 @@ each of its steps, as [how setup.sh protects the head unit](#how-setupsh-protect
 - A PC with an SSH client. Windows 10 and 11 have OpenSSH built in, and Linux and macOS work too.
 - An **ENET cable** from the car's OBD port to the PC. Leave the PC's network adapter on automatic addressing.
 - The head unit's **root password**. This project doesn't supply it.
-- A release archive, `aa-entrynav-<version>-armhf.tar`, built by `tools/package_release.py`
+- A release archive, `entrynav2-aa-<version>-armhf.tar`, built by `tools/package_release.py`
   ([building it yourself](../README.md#building-it-yourself)). Its SHA-256 must match the `.sha256` file next to it.
 
 The commands use version `0.1.0` and the address `169.254.1.0`. Put your archive's version in place of `0.1.0`.
@@ -56,7 +56,7 @@ mkdir -p ~/entrynav2/rootfs && tar -xpf <copy>.tar -C ~/entrynav2/rootfs
 On the PC, from the folder that holds the archive:
 
 ```sh
-scp aa-entrynav-0.1.0-armhf.tar root@169.254.1.0:/tmp/
+scp entrynav2-aa-0.1.0-armhf.tar root@169.254.1.0:/tmp/
 ssh root@169.254.1.0
 ```
 
@@ -64,7 +64,7 @@ Every command from here on runs in that SSH session, on the head unit. Unpack th
 system, so nothing reaches flash yet:
 
 ```sh
-cd /tmp && rm -rf aa-entrynav-0.1.0 && tar -xf aa-entrynav-0.1.0-armhf.tar && cd aa-entrynav-0.1.0
+cd /tmp && rm -rf entrynav2-aa-0.1.0 && tar -xf entrynav2-aa-0.1.0-armhf.tar && cd entrynav2-aa-0.1.0
 ```
 
 ## Step 2: run the checks
@@ -131,7 +131,7 @@ It also copies `setup.sh` to `/opt/aa/setup.sh`, so `status`, `tidy` and `uninst
 ### Naming the car (optional)
 
 The phone shows the car's model and year, and stores its settings for the car under an identifier. The `vehicle` file
-sets all three. Without its own `id=`, a phone used in two cars with AA-EntryNav mixes them up:
+sets all three. Without its own `id=`, a phone used in two cars with EntryNav2-AA mixes them up:
 
 ```sh
 mkdir -p /var/local/data/AA && printf 'model=320d\nyear=2020\nid=%s\n' "$(cat /proc/sys/kernel/random/uuid)" > /var/local/data/AA/vehicle
@@ -174,6 +174,32 @@ sh /opt/aa/setup.sh tidy
 ```
 
 Until that restart, `install` refuses a second update and writes nothing.
+
+To update from the phone, stop Android Auto in iDrive and open **Mini-AA**. The app shows each step in German and
+checks GitHub for the newest EntryNav2-AA release when the phone has mobile data. Build releases with
+`python tools/package_release.py`, then publish them with `python tools/publish_github.py`. A new Android Auto release
+does not need a new app build. `bash mini-aa/build.sh` builds the app as `artifacts/mini-aa-1.0.apk`, with a release
+archive inside it for when the phone is offline or GitHub has no newer release.
+
+In iDrive, open *Media*, *Android Auto*, *Mini-AA* and enter the PIN to show the car's QR code. In the app, tap *Code
+scannen*, allow the camera and point the phone at the code. Android asks to save the car's Wi-Fi; tap *Speichern*. The
+app takes the head unit address from the code, joins the car's Wi-Fi, downloads the new release if there is one and
+checks its SHA-256.
+
+Enter the head unit's root password. The app saves it encrypted on the phone when the box is ticked. The QR code
+never contains the root password. The app does not enable SSH and does not check the head unit's host key. Then tap
+the install button. The app copies the release to `/tmp/mini-aa-update.tar`, runs `sh /opt/aa/setup.sh install` over
+SSH and shows the result. If a step fails, it names the cause and offers to try again, open the Wi-Fi settings or
+enter the password again. Open *Technische Details* on that screen for the script's output.
+
+On Android 8 to 10, connect the phone to the Wi-Fi named in the code in Wi-Fi settings first. If the camera or code
+scan fails, tap *Adresse eingeben* and enter the head unit's address: `169.254.1.0` on an ENET cable, or usually
+`192.168.43.1` on the car's Wi-Fi.
+
+When the install is done, the app shows how to restart the head unit: hold the on/off knob on the radio (the volume
+control) for about 30 seconds until the screen turns black, then wait for iDrive to start. Tap *Fertig*. The app does
+not restart the head unit. To check by hand, connect to the car again after the restart, run `sh /opt/aa/setup.sh
+status` and confirm the version and that the file checksums match. Then run `sh /opt/aa/setup.sh tidy` as above.
 
 ## Checking an installation
 

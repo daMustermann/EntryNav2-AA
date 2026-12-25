@@ -5,17 +5,74 @@ versions follow [SemVer](https://semver.org/).
 
 Each version links to the commit or tag its archive was built from.
 
-## [Unreleased]
+## [0.1.10-test.1] - 2026-12-25
+
+<!-- Flare Drive:
+Action needed: sound over Wi-Fi is now the default. To use Bluetooth audio instead, turn it off in the AA Sound Switch app. Android Auto now starts your phone's Assistant from the steering-wheel voice button, keeps its buttons clear on MINI round screens, and Mini-AA updates it from your phone.
+-->
+
+Action needed: sound over Wi-Fi is now on by default, and Flare Drive's off position no longer turns it off because it
+deletes the file. If you want Bluetooth audio, write `off` on a line in `/var/local/data/AA/audio-wifi` and restart
+the head unit; the AA Sound Switch app in `tools/aa-sound-switch/` writes it over SSH. Flare Drive's on position still
+works.
 
 ### Added
 
+- **The steering-wheel voice button starts your phone's Assistant during Android Auto.** While Android Auto is on
+  screen, a short press starts the Assistant on the phone, as a short press starts Siri with CarPlay. A long press stays
+  iDrive's own voice control, and with Android Auto off screen the button works as before. The car's microphone goes to
+  the Assistant while the phone asks for it, retrying every 100 ms for up to 10 seconds.
 - **MINI round screens keep Android Auto's buttons in view.** The MINI's round surround hides the sides of the screen.
   The service now asks the phone to keep its buttons and text clear of 40 columns on each side of a 1280-wide picture
   (25 at 800, 60 at 1920), and moves touches to match. The car's series tells it the car is a MINI, so nothing needs
   setting. The picture itself is unchanged.
+- **Mini-AA updates Android Auto from the phone, guided in German.** Mini-AA is the companion app in `mini-aa/`,
+  built as `artifacts/mini-aa-1.0.apk`. It checks GitHub for the newest EntryNav2-AA release, downloads it over mobile
+  data, checks its SHA-256 and installs it on the car over the car's Wi-Fi. A new Android Auto release does not need a
+  new app build. Each screen shows what is happening and what to do next: scan the QR code under *Media*, *Android
+  Auto*, *Mini-AA* in iDrive, save the car's Wi-Fi, enter the root password, install, then restart the head unit by
+  holding the on/off knob on the radio for about 30 seconds. The app can save the root password encrypted on the
+  phone. The address can be entered by hand for an ENET cable, and the bundled archive covers offline use
+  ([updating](docs/INSTALLATION.md#updating)).
+
+### Changed
+
+- **The project is now EntryNav2-AA, and the car screens and companion app are in German.** The companion app is
+  Mini-AA (`dev.entrynav2.miniaa`) and replaces AA Updater. The iDrive menu, help page, error messages and QR page
+  show German, and the QR page is named *Mini-AA*; English and French stay available for those iDrive languages, and
+  other languages show German. The release archive is now `entrynav2-aa-<version>-armhf.tar`. Existing installations
+  update in place, and the QR link keeps the `flaredrive://car` scheme. `tools/publish_github.py` publishes the
+  archive for Mini-AA.
+- **Sound through Android Auto is on by default.** The `audio-wifi` file tunes it; a line `off` in the file uses
+  Bluetooth instead, and `select-bt-audio` does the same when the file does not exist. Flare Drive's switch still
+  turns it on, but its off position deletes the file and leaves sound over Wi-Fi on; use the `off` line or the AA
+  Sound Switch app until Flare Drive writes it.
+- **Sound over Wi-Fi falls back to Bluetooth when the car does not take it.** When the car does not take the audio
+  route or the output does not open within 15 seconds while Android Auto is on screen, the service gives the route
+  back, tells the phone its sound is lost, and the iDrive app switches iDrive's source to Bluetooth audio; the next
+  Android Auto session connects without the Wi-Fi audio outputs, so its sound stays on Bluetooth. Playback runs at
+  real-time priority when the service runs as root, against gaps from the car's short sound buffer.
 
 ### Fixed
 
+- **The microphone is ready when the Assistant listens.** If another program held the car's microphone, or a capture
+  sent no sound, the microphone could stay unavailable and the Assistant heard nothing. The service now asks for the
+  microphone again every 100 ms for up to 10 seconds, closes a capture that sends no sound for 2 seconds, and rests
+  after three silent failures in a row until the next request. "Hey Google" is detected by the phone, not the head
+  unit: turn on Voice Match in the Google app and allow the Assistant while the phone is locked or connected to
+  Android Auto.
+- **iDrive's radio pages no longer push Android Auto off the screen by themselves.** While sound plays over Wi-Fi,
+  when the FM tuner follows a station to another frequency, or the car opens its Media/Radio list as it grants
+  Android Auto's music route, Android Auto used to treat that screen like a key press and step aside. It now returns
+  iDrive to its blank page at once, up to four times in ten seconds. A key you press that is left to iDrive, such as
+  MENU or MAP, still opens iDrive's screens.
+- **MEDIA keeps Android Auto's media screen in view.** On cars where MEDIA also opens iDrive's short list of audio
+  sources over Android Auto, the app now closes that list and returns to Android Auto at once, as CarPlay does, one
+  try per press. If the list stays open, Android Auto steps aside for it like any other popup.
+- **Returning to Android Auto from the radio switches the car's sound to it.** When another source had taken Android
+  Auto's audio route, coming back to Android Auto did not ask for the route again if the phone had not stopped its
+  music, so the radio stayed on. The service now asks again when Android Auto comes on screen. With Bluetooth sound,
+  the iDrive app switches iDrive's source to Bluetooth audio each time Android Auto comes on screen.
 - **No grey veil when turning the volume at the start.** On iDrive software of 2018, the car reports no music volume
   until a media source plays. A volume key before that dimmed Android Auto for 2.5 s, but iDrive opened no volume bar
   either, so the driver saw only a grey veil. The volume pill now waits for the car's first level, and the picture dims
@@ -414,7 +471,7 @@ The first release of AA-EntryNav: Android Auto starts every time and keeps clear
 - **Changing the car's clock no longer upsets Android Auto's timing.** When GPS corrected the clock while driving, a
   wait could end early or drag on. Android Auto now times things from when the head unit started.
 
-[Unreleased]: https://github.com/CallMeLewis/AA-EntryNav/compare/v0.1.9...HEAD
+[0.1.10-test.1]: https://github.com/daMustermann/EntryNav2-AA/tree/v0.1.10-test.1
 [0.1.9]: https://github.com/CallMeLewis/AA-EntryNav/tree/v0.1.9
 [0.1.8]: https://github.com/CallMeLewis/AA-EntryNav/tree/v0.1.8
 [0.1.7]: https://github.com/CallMeLewis/AA-EntryNav/tree/v0.1.7

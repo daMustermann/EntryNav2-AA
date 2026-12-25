@@ -2,7 +2,7 @@
 
 ## The head unit it needs
 
-AA-EntryNav runs on one head unit only: BMW's **EntryNav2**, which its own system calls EntryEVO. The car also needs
+EntryNav2-AA runs on one head unit only: BMW's **EntryNav2**, which its own system calls EntryEVO. The car also needs
 the **Wi-Fi that CarPlay uses**. NBT Evo, ID7 and MGU are different systems, and the programs can't run on them.
 Installing by hand also takes SSH access to the head unit as root, with its password.
 
@@ -33,7 +33,7 @@ side of the W-wide picture`.
 
 ## Cars tried so far
 
-The **reference car** is the one AA-EntryNav is developed and tried on.
+The **reference car** is the one EntryNav2-AA is developed and tried on.
 
 | Car | iDrive software (`/etc/version`) | Compatibility check | Last version tried | What was tried |
 |---|---|---|---|---|
@@ -80,7 +80,7 @@ Bluetooth process without interrupting it.
 - **No `STOP` line on other software, or some `warn` lines.** The head unit is the same kind, but nothing proves it
   behaves the same all the way through. You can install, and remove it again, at your own risk.
 - **Any `STOP` line**, such as a blocking point from `evo-trial --compat` or a missing function. The car lacks
-  something AA-EntryNav needs. Don't install. `setup.sh` refuses anyway.
+  something EntryNav2-AA needs. Don't install. `setup.sh` refuses anyway.
 
 On a car not yet in the table, expect the middle case. Every function exists and the dry run passes, but the check
 can't prove that Android Auto will work end to end. `setup.sh` installs on any software version that passes its

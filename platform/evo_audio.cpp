@@ -3,6 +3,7 @@
 #include "evo_audio.hpp"
 
 #include <errno.h>
+#include <sched.h>
 #include <time.h>
 
 #include <algorithm>
@@ -14,6 +15,7 @@
 
 #include "aa_protocol.hpp"
 #include "audio_route.hpp"
+#include "audio_wifi_setting.hpp"
 #include "evo_log.hpp"
 #include "rate_converter.hpp"
 
@@ -118,7 +120,10 @@ bool loadAudioSettings(const char* path, AudioSettings& settings) {
         while (!line.empty() && (line[line.size() - 1] == '\n' || line[line.size() - 1] == '\r')) {
             line.erase(line.size() - 1);
         }
-        if (line.compare(0, 4, "pcm=") == 0 && validPcmName(line.substr(4))) {
+        const int toggle = audioWifiLine(line.c_str());
+        if (toggle >= 0) {
+            settings.enabled = toggle != 0;
+        } else if (line.compare(0, 4, "pcm=") == 0 && validPcmName(line.substr(4))) {
             settings.pcm = line.substr(4);
         } else if (line.compare(0, 5, "gain=") == 0) {
             settings.gainPercent = percentOr(line.substr(5), settings.gainPercent);
@@ -176,8 +181,14 @@ EvoAudio::EvoAudio()
       routeRetryMs_(0),
       routeHeldMs_(0),
       carSource_(-1),
+      shown_(false),
+      routeWake_(false),
+      gaveUp_(false),
+      routeProblemSinceMs_(0),
       mediaPlayed_(nullptr),
       mediaPlayedUser_(nullptr),
+      unavailable_(nullptr),
+      unavailableUser_(nullptr),
       mediaDryMs_(0),
       mediaGaps_(0),
       mediaTrims_(0),
@@ -280,6 +291,10 @@ void EvoAudio::askMediaRoute(uint32_t now) {
         return;
     }
     pthread_mutex_lock(&mu_);
+    if (gaveUp_) {
+        pthread_mutex_unlock(&mu_);
+        return;
+    }
     // Granted, yet the app, which reports iDrive's source, has not seen it play: the car did not connect it.
     bool unconfirmed = false;
     uint32_t pause = 0;
@@ -329,6 +344,84 @@ void EvoAudio::askMediaRoute(uint32_t now) {
     t->ask = id;
     t->media = true;
     requestAudioRoute(true, settings_.route, false, onRouteAnswer, t);
+}
+
+// Android Auto came back on screen (the iDrive app's "show"): after another source took the route, ask again even
+// when the phone never stopped its music, so a radio does not keep the car's sound while Android Auto is shown.
+void EvoAudio::screenShown() {
+    const uint32_t now = monoMs();
+    bool reset = false, wake = false;
+    pthread_mutex_lock(&mu_);
+    if (!shown_) {
+        shown_ = true;
+    } else {
+        pthread_mutex_unlock(&mu_);
+        return;
+    }
+    if (!gaveUp_ && musicPlaying(now)) {
+        if (settings_.route) {
+            if (routeAwaitMusic_) {
+                routeAwaitMusic_ = false;
+                routeFailures_ = 0;
+                routeRetryMs_ = 0;
+                reset = true;
+            }
+            if (!routeAsked_ && (!routeRetryMs_ || static_cast<int32_t>(now - routeRetryMs_) >= 0)) {
+                routeWake_ = true;
+            }
+        }
+        wake = true;  // check the fallback timer now, and again at its deadline
+    }
+    if (wake) {
+        pthread_cond_signal(&cv_);
+    }
+    pthread_mutex_unlock(&mu_);
+    if (reset) {
+        ELOG(kTag, "Android Auto on screen: route 0x%x asked again after another source", settings_.route);
+    }
+}
+
+void EvoAudio::screenHidden() {
+    pthread_mutex_lock(&mu_);
+    if (shown_) {
+        shown_ = false;
+        routeProblemSinceMs_ = 0;
+    }
+    pthread_mutex_unlock(&mu_);
+}
+
+bool EvoAudio::usable() {
+    pthread_mutex_lock(&mu_);
+    const bool ok = started_ && !gaveUp_;
+    pthread_mutex_unlock(&mu_);
+    return ok;
+}
+
+// Under mu_: Android Auto shown with music waiting, but no granted route or no open PCM. After fallbackMs of that,
+// give sound over Wi-Fi up for this service run, so the service and the iDrive app fall back to Bluetooth.
+bool EvoAudio::checkFallback(uint32_t now, bool outputOpen) {
+    bool giveUp = false;
+    pthread_mutex_lock(&mu_);
+    if (!gaveUp_) {
+        const bool routeOk = settings_.route == 0 || (routeAsked_ && routeGranted_);
+        if (shown_ && musicPlaying(now) && !(routeOk && outputOpen)) {
+            if (!routeProblemSinceMs_) {
+                routeProblemSinceMs_ = now ? now : 1;
+            }
+            if (now - routeProblemSinceMs_ >= routeTimes_.fallbackMs) {
+                gaveUp_ = true;
+                routeProblemSinceMs_ = 0;
+                mixer_.clear();
+                musicOpen_ = false;
+                mediaDryMs_ = 0;
+                giveUp = true;
+            }
+        } else {
+            routeProblemSinceMs_ = 0;
+        }
+    }
+    pthread_mutex_unlock(&mu_);
+    return giveUp;
 }
 
 void EvoAudio::mediaRouteAnswered(uint32_t ask, bool granted) {
@@ -426,7 +519,10 @@ void EvoAudio::carSource(int state) {
 }
 
 bool EvoAudio::start(const AudioSettings& settings) {
-    if (started_) {
+    pthread_mutex_lock(&mu_);
+    const bool already = started_;
+    pthread_mutex_unlock(&mu_);
+    if (already) {
         return true;
     }
     if (!out_.load()) {
@@ -436,15 +532,18 @@ bool EvoAudio::start(const AudioSettings& settings) {
     settings_ = settings;
     mixer_ = AudioMixer(settings.gainPercent, settings.duckPercent);
     quit_ = false;
+    shown_ = routeWake_ = false;
+    gaveUp_ = false;
+    routeProblemSinceMs_ = 0;
     if (pthread_create(&thread_, nullptr, threadStub, this) != 0) {
         ELOG(kTag, "cannot start the thread: no sound over Wi-Fi");
         return false;
     }
-    started_ = true;
     // Prompts take their own path only with their PCM and their thread; else they stay in the mix, as before.
     promptThreadRunning_ =
         settings_.promptRoute && promptOut_.load() && pthread_create(&promptThread_, nullptr, promptStub, this) == 0;
     pthread_mutex_lock(&mu_);
+    started_ = true;
     path_ = PromptPath(promptThreadRunning_);
     pthread_mutex_unlock(&mu_);
     ELOG(kTag, "ready: PCM '%s', gain %d %%, media at %d %% under speech, route %s", settings_.pcm.c_str(),
@@ -459,10 +558,11 @@ bool EvoAudio::start(const AudioSettings& settings) {
 }
 
 void EvoAudio::stop() {
+    pthread_mutex_lock(&mu_);
     if (!started_) {
+        pthread_mutex_unlock(&mu_);
         return;
     }
-    pthread_mutex_lock(&mu_);
     quit_ = true;
     pthread_cond_signal(&cv_);
     pthread_cond_signal(&promptCv_);
@@ -472,8 +572,8 @@ void EvoAudio::stop() {
         pthread_join(promptThread_, nullptr);
         promptThreadRunning_ = false;
     }
-    started_ = false;
     pthread_mutex_lock(&mu_);
+    started_ = false;
     const PromptPath::Action prompt = path_.stop();
     promptAlt_ = false;
     pthread_mutex_unlock(&mu_);
@@ -481,6 +581,9 @@ void EvoAudio::stop() {
         askPromptRoute(false, 0, true);
     }
     releaseRoute(true);
+    pthread_mutex_lock(&mu_);
+    shown_ = false;
+    pthread_mutex_unlock(&mu_);
 }
 
 void EvoAudio::releaseRoute(bool wait) {
@@ -490,6 +593,8 @@ void EvoAudio::releaseRoute(bool wait) {
     routeGranted_ = routeSeen_ = routeTried_ = routeAwaitMusic_ = false;
     routeFailures_ = 0;
     routeRetryMs_ = routeHeldMs_ = 0;
+    routeWake_ = false;
+    routeProblemSinceMs_ = 0;
     carSource_ = -1;
     ++routeAsk_;  // an answer still on its way changes nothing
     pthread_mutex_unlock(&mu_);
@@ -559,11 +664,14 @@ void EvoAudio::stream(uint8_t channel, bool started, uint32_t config) {
         if (s == AudioMixer::kMedia) {
             musicOpen_ = known;
             // The phone starts its music: a route another source took, or the car kept refusing, is asked again.
-            routeAgain = known && routeAwaitMusic_;
+            routeAgain = known && routeAwaitMusic_ && !gaveUp_;
             if (routeAgain) {
                 routeAwaitMusic_ = false;
                 routeFailures_ = 0;
                 routeRetryMs_ = 0;
+            }
+            if (known) {
+                pthread_cond_signal(&cv_);  // wake for the fallback timer even before sound arrives
             }
         } else if (known && channels == 1) {
             startPrompt(rate, monoMs());
@@ -615,7 +723,7 @@ void EvoAudio::data(uint8_t channel, const uint8_t* pcm, size_t len) {
     unsigned long trimmedMs = 0;
     unsigned trims = 0;
     pthread_mutex_lock(&mu_);
-    if (started_ && !quit_) {
+    if (started_ && !quit_ && !gaveUp_) {
         if (s == AudioMixer::kSpeech && promptAlt_) {
             prompt_.insert(prompt_.end(), samples.begin(), samples.end());
             promptPushMs_ = now;
@@ -659,6 +767,7 @@ void EvoAudio::sessionEnded() {
     musicOpen_ = false;
     musicSoundMs_ = 0;
     mediaDryMs_ = 0;
+    routeProblemSinceMs_ = 0;
     mediaGaps_ = mediaTrims_ = 0;
     const PromptPath::Action prompt = path_.stop();
     pthread_cond_signal(&promptCv_);
@@ -847,7 +956,22 @@ AudioMixer::Stats EvoAudio::stats() {
     return stats;
 }
 
+// Jiraiya43's fork measured the car's 46 ms ALSA buffer underrunning at normal priority: the writer thread takes
+// SCHED_RR at 50 when the service runs as root, as on the car.
+static void raisePlaybackPriority() {
+    struct sched_param sp;
+    memset(&sp, 0, sizeof(sp));
+    sp.sched_priority = 50;
+    const int rc = pthread_setschedparam(pthread_self(), SCHED_RR, &sp);
+    if (rc == 0) {
+        ELOG(kTag, "playback thread: SCHED_RR priority 50");
+    } else if (rc != EPERM) {
+        ELOG(kTag, "playback thread: no real-time priority (%s)", strerror(rc));
+    }
+}
+
 void EvoAudio::loop() {
+    raisePlaybackPriority();
     int16_t period[kPeriodFrames * kMixChannels];
     aa::RateConverter converter(kMixRate, kOutRate, kMixChannels);
     std::vector<uint8_t> converted;
@@ -860,6 +984,7 @@ void EvoAudio::loop() {
     for (;;) {
         pthread_mutex_lock(&mu_);
         bool have = false;
+        bool routeWake = false;
         size_t played = 0;                // media that left the queue in this turn
         unsigned gap = 0, back = 0;       // the music ran dry (its number in this session), or plays again
         uint32_t quietMs = 0, dryMs = 0;  // how long the phone had sent none, and how long nothing played
@@ -877,10 +1002,21 @@ void EvoAudio::loop() {
                 dryMs = mixAt - mediaDryMs_;
                 mediaDryMs_ = 0;
             }
-            if (!have) {
+            routeWake = routeWake_;
+            routeWake_ = false;
+            if (!have && !routeWake) {
                 // Queued but not playing yet: its prebuffer or its flush delay is close. Else wait for sound, waking
-                // for the drain and the close of an open PCM.
-                const long waitMs = mixer_.pending() ? 5 : toDrain ? 20 : out_.isOpen() ? 500 : 60000;
+                // for the drain and the close of an open PCM, and for the fallback deadline while a problem is timed.
+                long waitMs = mixer_.pending() ? 5 : toDrain ? 20 : out_.isOpen() ? 500 : 60000;
+                if (!routeProblemSinceMs_ && shown_ && musicPlaying(mixAt)) {
+                    routeProblemSinceMs_ = mixAt ? mixAt : 1;  // start the fallback clock before sleeping
+                }
+                if (routeProblemSinceMs_) {
+                    const uint32_t elapsed = mixAt - routeProblemSinceMs_;
+                    const long left =
+                        elapsed < routeTimes_.fallbackMs ? static_cast<long>(routeTimes_.fallbackMs - elapsed) : 1L;
+                    waitMs = std::min(waitMs, left > 0 ? left : 1L);
+                }
                 struct timespec until;
                 clock_gettime(CLOCK_MONOTONIC, &until);
                 until.tv_nsec += (waitMs % 1000) * 1000000L;
@@ -905,7 +1041,25 @@ void EvoAudio::loop() {
             ELOG(kTag, "media plays again after %u ms", dryMs);
         }
         const uint32_t now = monoMs();
+        if (checkFallback(now, out_.isOpen())) {
+            out_.close();
+            converter.reset();
+            primed = false;
+            toDrain = false;
+            releaseRoute(false);
+            ELOG(kTag,
+                 "sound over Wi-Fi not available after %u ms: route 0x%x given back, iDrive app switches to Bluetooth "
+                 "audio",
+                 routeTimes_.fallbackMs, settings_.route);
+            if (unavailable_) {
+                unavailable_(unavailableUser_);
+            }
+            continue;
+        }
         if (!have) {
+            if (routeWake) {
+                askMediaRoute(now);
+            }
             if (toDrain && now - wroteAt >= kDrainAfterMs) {
                 out_.drain();
                 converter.reset();

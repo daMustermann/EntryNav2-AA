@@ -36,6 +36,16 @@
 //   event 52 every two polls without focus.
 // - Hard key (MENU, MEDIA, NAV, COM, MAP, OPTION): iDrive left the blank state. Confirmed on a second poll within 3 s,
 //   Android Auto steps aside ("hide"), the way MENU leaves native CarPlay; the Android Auto entry brings it back.
+// - iDrive's FM station page (screen 523), or its Media/Radio list (screen 20) while sound over Wi-Fi plays (service
+//   state audio 1), instead, with no key left to iDrive in the last 6 s (the service's file): iDrive raised it by
+//   itself (the tuner following the station to another frequency, or the list opened when the car grants the music
+//   route 0x315). Event 52 at the first poll, no step aside; at most 4 times in 10 s, past that the hard key step
+//   aside above. A key just before is the driver's choice.
+// - MEDIA over the blank state: iDrive opens its short list of sources (screen 2026: FM, Bluetooth audio, ...) as a
+//   popup over the blank state, which stays visible; only the focus is lost. It is closed at once, the way CarPlay
+//   closes iDrive's list: our own popup (event 55) is opened over it, the blank state asked for under it (event 52) a
+//   second later and our popup closed. Should iDrive's list still be there 2 s later, it is left as a popup like any
+//   other (Android Auto steps aside for it). One try per press; a list without a MEDIA key is an ordinary popup.
 // - NAV, MEDIA or COM opened an Android Auto app, or BACK or a left tilt went to Android Auto (the service wrote its
 //   app key file within the last 2 s): iDrive switched to its own screen underneath, or went back to the screen it
 //   showed before the blank state, event 52 at once so the knob does not act on that hidden screen. The same
@@ -69,6 +79,13 @@ namespace app {
 
 const int kReverseGear = 2;      // driving.gear
 const int kGearUnknown = -1000;  // no driving.gear value received yet
+const int kScreenUnknown = -1;   // hmi.graphicalContext: no screen since the blank state last showed
+// hmi.graphicalContext visibleContext of iDrive's FM station page (LT_Button_Ent_Radio_StationEntry), raised by the
+// tuner following the station to another frequency (#138), and of its Media/Radio list, opened by itself when the
+// phone's music route (0x315) is built.
+const int kRadioStationScreen = 523;
+const int kMediaListScreen = 20;
+const int kSourceListScreen = 2026;  // the short list of audio sources the MEDIA key opens over a media screen (F20)
 
 // What the machine does and reads: the app (iDrive, the service's control port, files, app.log), a recorder in tests.
 class HoldIo {
@@ -83,6 +100,8 @@ public:
     virtual ServiceState readService() = 0;
     virtual bool appKeyAge(long* ageS) = 0;  // false: no app key file; else its age in seconds
     virtual void removeAppKey() = 0;
+    // A key left to iDrive just before: the service writes its file; false when there is none.
+    virtual bool hardKeyAge(long* ageS) = 0;
 
 protected:
     // Never deleted through this interface: no virtual destructor, so the app's instance has nothing to run at exit
@@ -98,7 +117,11 @@ public:
     static const int kAppKeyS = 2;           // an app key file this recent means NAV / MEDIA / COM was just pressed
     static const int kCallEndS = 10;         // a call that ended this recently takes iDrive back to the blank state
     static const int kCameraWaitS = 15;      // out of reverse, the camera is given this long to give the focus back
-    static const long kMenuRefireMs = 300;   // our menu's focus fires event 52 at most this often
+    static const int kHardKeyS = 6;          // a key left to iDrive this recently explains the screen iDrive opens
+    static const int kRadioBacksMax = 4;     // those screens won back per window; past that, the hard key step aside
+    static const int kRadioWindowS = 10;
+    static const int kSourceListS = 2;      // iDrive's list still there this long after event 52: aside
+    static const long kMenuRefireMs = 300;  // our menu's focus fires event 52 at most this often
 
     explicit HoldMachine(HoldIo& io);
 
@@ -108,6 +131,8 @@ public:
     // machine sends the latest gear itself once it lets go.
     bool gearChanged(int gear, long now);
     void driveModeChanged(long now);  // a real change between two valid driving modes
+    // hmi.graphicalContext visibleContext: the iDrive screen shown. Kept only for a departure from the blank state.
+    void screenChanged(int screen);
 
     // ---- the app's own requests ----
     void showAndHold(const char* why, long now);  // Open row, entry button: Android Auto to the front, blank at once
@@ -118,7 +143,7 @@ public:
     void expectScreenChange(long now);
 
     // ---- iDrive's focus on the app's states ----
-    void aaFocus(bool focused);                                          // the blank state
+    void aaFocus(bool focused, long now);                                // the blank state
     void aaVisible(bool visible, long now);                              // the blank state
     void menuFocus(unsigned state, bool focused, long now, long nowMs);  // the menu or Help; nowMs: monotonic
 
@@ -143,6 +168,13 @@ private:
     bool appKeyRecent();
     bool screenChangeExpected(long now) const;
     bool keepForAppKey(const char* why, long now);
+    bool hardKeyRecent(const char* what, bool log);
+    bool winBackRaisedScreen(long now, bool phoneAudio);
+    bool listCovers() const;
+    bool openOverSourceList(long now);
+    bool closeSourceList(bool overlay, long now);
+    void askUnderOwnPopup(long now);
+    bool stillShows(int screen) const { return screen_ == screen || screen_ == kScreenUnknown; }
     void backToBlank();
     void updatePopupPeek(bool covered, long now);
     void closeOwnPopup();
@@ -188,6 +220,11 @@ private:
     long askedAt_;     // last request fired for it, 0: none yet
     int asks_;         // requests fired for it
 
+    // iDrive's list of sources over the blank state (MEDIA key)
+    enum SourceList { kListNone, kListCovered, kListAsked };
+    int sourceList_;
+    long sourceListAt_;
+
     // The car
     bool inCall_;
     long callEnd_;  // when the last call ended, 0: handled
@@ -196,6 +233,9 @@ private:
     bool gearPending_;    // out of reverse, the service still hears reverse until the camera lets go
     long gearPendingSince_;
     long driveModeAt_;  // last driving mode change, 0: none
+    int screen_;        // iDrive screen reported since the blank state last showed, kScreenUnknown: none
+    int radioBacks_;    // screens iDrive raised by itself won back since radioSince_
+    long radioSince_;   // first of them in the current window, 0: none
 
     // The service, as told about the car
     bool serviceReachable_;

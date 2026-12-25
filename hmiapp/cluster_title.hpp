@@ -1,5 +1,5 @@
 // Copyright (c) 2026 CallMeLewis
-// The phone's track (title, artist, album) as iDrive's CarPlay track, while audio-wifi is active
+// The phone's track (title, artist, album) as iDrive's CarPlay track, while sound over Wi-Fi is active
 // (cluster_player.hpp): the cluster's CarPlay menu shows the title, and the main menu's Media tile and the media
 // screens show title, artist and album.
 //

@@ -11,7 +11,7 @@
 //     (header +0xa4, leftmost +0xac, value +0x10). CarPlay's skip device (CDevExternalDevicesSkipDevice, source 0x82)
 //     gets a vtable copy whose slot 0 rebuilds the mode event when source 0x82 starts or stops, slot 4 says it plays,
 //     and slot 1 sends "skip 1" / "skip -1" to the service.
-// Active automatically when the audio-wifi file exists as iDrive starts; untouched otherwise. Every memory read of
+// Active automatically unless sound over Wi-Fi is off as iDrive starts; untouched otherwise. Every memory read of
 // iDrive's internal tables goes through a pipe, so a bad pointer is an error, never a crash.
 #ifndef AA_ENTRYNAV_HMIAPP_CLUSTER_PLAYER_HPP
 #define AA_ENTRYNAV_HMIAPP_CLUSTER_PLAYER_HPP
@@ -21,7 +21,8 @@
 namespace evo {
 namespace app {
 
-// In createApp, on HmiMain3D's thread: installs the CarPlay player and skip-device hooks when audio-wifi exists.
+// In createApp, on HmiMain3D's thread: installs the CarPlay player and skip-device hooks unless sound over Wi-Fi is
+// off.
 void captureClusterPlayer();
 
 // From the status poll: tells the service whether the cluster shows its skip menu ("clusterskip") and what iDrive's

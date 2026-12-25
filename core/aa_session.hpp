@@ -114,6 +114,8 @@ public:
     // The decoder lost a video frame and needs an IDR. The session thread asks the phone for one when it may
     // (keyframe_request.hpp): only while the phone has the screen, after any focus change posted before.
     void postKeyframeRequest();
+    // Sound over Wi-Fi was given up: the phone is told its sound is lost (AudioFocusResponse LOSS) without a request.
+    void postAudioFocusLoss();
     // The car's day or night, kept across sessions: a NIGHT_MODE event once the phone started that sensor.
     void postNightMode(bool night);
     // The car's latest fix (monotonic capture time); an invalid one when the car's feed expired.

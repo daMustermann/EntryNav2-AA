@@ -8,15 +8,17 @@
 //   drivemode [<n>], pdc <n> (accepted, not used by the service), skip <1|-1> (next or previous track from iDrive's
 //   cluster menu), clusterskip <0|1> (that menu is shown: each push of the steering wheel roller skips again),
 //   carsource <0|1|2> (iDrive's entertainment source: 1 CarPlay's, which Android Auto's sound uses, plays; 0 it is
-//   current but not connected; 2 another source is current; see EvoAudio::carSource), alive <n> (the app's status
+//   current but not connected; 2 another source is current; see EvoAudio::carSource), voice (the steering wheel's
+//   voice key, a short press with Android Auto on screen: the phone's Assistant), alive <n> (the app's status
 //   poll, once a second, n counting up: platform/app_heartbeat.hpp).
 // drivemode: iDrive's driving mode display covers Android Auto's state (its optional <n>, sent by iDrive apps before
 // 0.1.3, is ignored).
 // await: from then on a phone that connects is served with its picture aside, until "show" (the app brought iDrive to
 // its blank page first) or "hide" (the app gave up).
 // State file (evo::contract::kStateFile), read every second by the app: "<waiting|connecting|connected> <pid>
-// <overlay>", replaced atomically and deleted on stop. overlay 1 = the Android Auto picture is on screen (inputs go to
-// Android Auto); 2 = a phone is connected and Android Auto waits aside for that "show".
+// <overlay> <audio>", replaced atomically and deleted on stop. overlay 1 = the Android Auto picture is on screen
+// (inputs go to Android Auto); 2 = a phone is connected and Android Auto waits aside for that "show". audio 1 = sound
+// over Wi-Fi is active, 0 = Bluetooth (off in the settings, no sound library, or given up this run).
 #ifndef AA_ENTRYNAV_PLATFORM_EVO_CONTROL_HPP
 #define AA_ENTRYNAV_PLATFORM_EVO_CONTROL_HPP
 
@@ -46,7 +48,7 @@ public:
     bool start(const char* name, const char* stateFile, Callback cb, void* user);
     void stop();
     // Writes only when the content changes, or every 5 s to refresh the file's timestamp.
-    void writeState(const char* state, int overlay);
+    void writeState(const char* state, int overlay, int audio);
 
 private:
     static void* threadMain(void* self);

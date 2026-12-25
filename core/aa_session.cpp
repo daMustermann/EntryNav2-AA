@@ -166,6 +166,10 @@ void AASession::postKeyframeRequest() {
     inbox_.postKeyframeRequest();
 }
 
+void AASession::postAudioFocusLoss() {
+    inbox_.postAudioFocusLoss();
+}
+
 void AASession::postNightMode(bool night) {
     inbox_.postNight(night);
 }
@@ -664,6 +668,14 @@ void AASession::sendCarInput() {
                                                                   : tls ? "SEND FAILED"
                                                                         : "not sent, no TLS yet");
         return;
+    }
+    if (batch.audioFocusLoss) {
+        const bool tls = tls_.established();
+        const bool sent = tls && sendSealed(channel::kControl, message::audioFocusResponse(focus::kAudioLoss));
+        printf("[AASession] >>> AudioFocusResponse(state=%u): sound lost -> phone: %s\n", focus::kAudioLoss,
+               sent  ? "sent"
+               : tls ? "SEND FAILED"
+                     : "not sent, no TLS yet");
     }
     if (!sendLocation()) {
         printf("[AASession] location -> phone: SEND FAILED\n");

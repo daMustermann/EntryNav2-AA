@@ -1,6 +1,6 @@
 # Settings and logs
 
-AA-EntryNav has no configuration file, and the service ignores environment variables. Each setting is a small file in
+EntryNav2-AA has no configuration file, and the service ignores environment variables. Each setting is a small file in
 `/var/local/data/AA` on the data partition, so you never have to make the system writable to change one. Most files
 only count when Android Auto starts. After a change, pick *Stop Android Auto* and then *Start Android Auto* in its menu.
 
@@ -32,11 +32,11 @@ rm /var/local/data/AA/kombi-off      # arrows again
 
 ### Picture, sound and connection
 
-| File | While it exists |
+| File | Effect |
 |---|---|
 | `video-720` | A phone on the cable draws a 1280x720 picture and the head unit shows it pixel for pixel. Without the file a phone on the cable draws 1920x1080 and the head unit scales it down to the screen, which smooths the edges. A head unit that can't decode 1920x1080 drops back to 1280x720 by itself. A phone on Wi-Fi always draws 1280x720. Sizes are for the 1280x480 screen; [COMPATIBILITY.md](COMPATIBILITY.md#screen-sizes) has the others |
-| `audio-wifi` | Music and announcements come through Android Auto and play on the car's speakers, and the cluster and Media/Radio tile show the song and album art ([details](#sound-over-wi-fi-experimental)). Without the file, sound uses Bluetooth |
-| `select-bt-audio` | iDrive switches to Bluetooth audio when the phone connects, an experiment ([details](#bluetooth-audio-when-the-phone-connects-experimental)). Read at each connection. It does nothing while `audio-wifi` exists |
+| `audio-wifi` | Settings for sound over Wi-Fi, which is on by default: music and announcements play through Android Auto on the car's speakers, and the cluster and Media/Radio tile show the song and album art ([details](#sound-over-wi-fi)). Each line is optional. Add `off` on a line to use Bluetooth instead. Read when the service starts |
+| `select-bt-audio` | Without an `audio-wifi` file, use Bluetooth instead of sound over Wi-Fi. With sound over Bluetooth, the iDrive app switches iDrive's source to Bluetooth audio whenever Android Auto comes on screen ([details](#bluetooth-audio)). Read when the service starts |
 | `usb` | A phone plugged into the car's USB port can run Android Auto too, an experiment ([details](#usb-cable-experimental)). Without the file the service leaves the USB bus alone |
 | `wireless-off` | The cable is the only way in. Android Auto leaves the car's Bluetooth and Wi-Fi hotspot as they are. It needs `usb`. With `wireless-off` alone, Android Auto doesn't start |
 
@@ -47,13 +47,13 @@ rm /var/local/data/AA/kombi-off      # arrows again
 | `kombi-off` | Android Auto sends nothing to the cluster or the head-up display |
 | `kombi-single-maneuver` | The cluster gets only the next turn, not the whole route. This is for the X3 G01, whose cluster (software 146) rejects the full route and then shows no arrow at all. Read when the service starts |
 
-### Files AA-EntryNav writes
+### Files EntryNav2-AA writes
 
 Leave these alone unless a section below says otherwise.
 
 | File | What it holds |
 |---|---|
-| `flare-pin` | The PIN of the *Flare Drive* page as a salted hash, plus the count of wrong PINs in a row ([QR code](#flare-drive-qr-code)) |
+| `flare-pin` | The PIN of the *Mini-AA* page as a salted hash, plus the count of wrong PINs in a row ([QR code](#mini-aa-qr-code)) |
 | `install-record` | Written by `setup.sh`: the installed version, and whether it created the `Plugins` folder. Uninstalling only removes `Plugins` when this file says it made it |
 | `app-guard` | The [crash guard](#crash-guard)'s count of short iDrive runs |
 
@@ -65,7 +65,7 @@ Leave these alone unless a section below says otherwise.
 Some head units only have 2.4 GHz Wi-Fi, and Bluetooth shares that band. On those cars the wireless picture lags and
 stutters. With the `usb` file, the service also offers Android Auto to a phone on one of the car's USB ports whenever no
 phone is connected. Only the transport changes. The session, the picture, touch and the iDrive controller behave as
-they do wirelessly. Sound and calls still go over Bluetooth.
+they do wirelessly. Sound uses sound over Wi-Fi when it is on (the default); calls stay on Bluetooth.
 
 ```sh
 touch /var/local/data/AA/usb    # then Stop Android Auto and Start Android Auto
@@ -90,7 +90,7 @@ Over a cable, the phone runs Android Auto in Android's accessory mode. This is h
   it, Android Auto took the phone's Bluetooth over: the phone hid its own pairing code and waited for one from the
   car, and it didn't reconnect after its Bluetooth dropped. Pair through iDrive's new device screen as usual, cable in
   or not. Without Bluetooth, the cable still carries Android Auto, but there are no calls and no sound unless
-  `audio-wifi` is on.
+  sound over Wi-Fi is on.
 - While the cable is connecting a phone or carrying its session, the service doesn't send that phone to the Wi-Fi.
 
 `wireless-off` makes the cable the only path. Android Auto then puts nothing on BMW's Bluetooth serial slot, so there's
@@ -106,21 +106,29 @@ an installation. `evo-usb list` prints what's on the bus. `evo-usb link` runs ev
 hands the phone back. `evo-usb bluetooth AA:BB:CC:DD:EE:FF` prints the car's Bluetooth address, whether the car accepts
 pairing right now, and whether that phone is paired.
 
-## Sound over Wi-Fi (experimental)
+## Sound over Wi-Fi
 
 > [!WARNING]
-> Works in the reference car. Try it parked, with the volume low.
+> On by default. Works in the reference car. Try it parked, with the volume low.
 
-The `audio-wifi` file has the phone send its music and announcements through Android Auto rather than Bluetooth. The service mixes
-the two, turning the music down while an announcement plays, and plays the result through the car's sound library.
-Calls stay on Bluetooth. Flare Drive's "Sound through Android Auto" switch writes an empty file, which uses the defaults below.
+Sound over Wi-Fi is on by default. The phone sends its music and announcements through Android Auto rather than
+Bluetooth. The service mixes the two, turning the music down while an announcement plays, and plays the result through
+the car's sound library. Calls stay on Bluetooth. The `audio-wifi` file changes the settings below; an empty file uses
+the defaults. To use Bluetooth instead, put `off` on a line in the file, or, when the file does not exist, create
+`select-bt-audio`. Flare Drive's "Sound through Android Auto" switch writes an empty file, which turns it on; its off
+position deletes the file, which leaves sound over Wi-Fi on. Until Flare Drive writes `off` itself, turn it off with the
+line below on the head unit, or use the companion AA Sound Switch app in `tools/aa-sound-switch/`. It connects over SSH
+as root, asks for the head unit's address and root password without saving the password, and writes `off` while
+keeping the other lines. `bash tools/aa-sound-switch/build.sh` builds `artifacts/aa-sound-switch-1.0.apk`; it needs
+the Android SDK.
 
 The car only plays a sound output once its audio manager has connected it to the speakers. Before the first sound of a
 session, the service asks for that connection on the car's network, as BMW's CarPlay does for its music: route `0x315`,
 the `entertainment` output. It gives the route back when the session ends or Android Auto stops. While the route is
 ours, iDrive shows no Bluetooth audio selected, and the volume knob sets the level.
 
-When `audio-wifi` exists as iDrive starts, the iDrive app also handles the cluster and Media/Radio tile for Android Auto's music (after turning `audio-wifi` on for the first time, restart the head unit once for this part to take effect):
+When sound over Wi-Fi is on as iDrive starts (the default), the iDrive app also handles the cluster and Media/Radio
+tile for Android Auto's music (after changing the setting, restart the head unit once for this part to take effect):
 
 - **Instrument cluster.** The cluster shows its media menu with the song title instead of "no active entertainment source" ([why](aa-media-source-re.md)).
 - **Media/Radio tile.** iDrive's main menu Media/Radio tile shows the song, artist, album and album art instead of "Unknown artist / Unknown track".
@@ -130,6 +138,7 @@ Each line of the file is optional:
 
 | Line | Meaning | Default |
 |---|---|---|
+| `off` / `on` | Use Bluetooth instead of sound over Wi-Fi, or turn sound over Wi-Fi on again | on |
 | `pcm=…` | The sound output, named as in the head unit's `/etc/asound.conf` | `entertainment` |
 | `route=…` | The route asked of the car's audio manager, in hex, or `0` for none | `315` with `entertainment`, else none |
 | `gain=…` | Overall level, 0 to 100 % | 100 |
@@ -148,12 +157,24 @@ service then asks again while music plays:
 - **Taken back.** The iDrive app tells the service which source iDrive plays (`carsource` in the log). If CarPlay's
   source, which the route makes current, stays current but loses its connection, the route is asked for again at once,
   or after the same pauses when it happens again within a minute. If another source took over, such as the radio
-  chosen in iDrive, the route is asked for only once the phone starts its music again, so the radio keeps playing.
+  chosen in iDrive, the route is asked for only once the phone starts its music again or Android Auto comes back on
+  screen, so the radio keeps playing while its screen is shown.
+- **Back on screen.** When you return to Android Auto from the radio, the route is asked for again even if the phone
+  never stopped its music. The log shows `Android Auto on screen: route 0x315 asked again after another source`.
 - **Granted but never played.** If the iDrive app hasn't seen CarPlay's source play 8 s after the car granted the
   route, that counts as a refusal.
 
+If Android Auto is on screen with music waiting and the car has not granted the route and opened the output within
+15 seconds, the service gives sound over Wi-Fi up for that run. It gives the route back and tells the phone its sound
+is lost. The iDrive app switches iDrive's source to Bluetooth audio, and the next Android Auto session connects
+without the Wi-Fi audio outputs, so its sound stays on Bluetooth. Stop and start Android Auto to reconnect with a
+session that uses Bluetooth sound from its start. The log shows `sound over Wi-Fi not available after 15000 ms: route
+0x315 given back, iDrive app switches to Bluetooth audio`. The playback thread runs at real-time priority
+when the service runs as root (`playback thread: SCHED_RR priority 50`), against gaps from the car's short sound
+buffer.
+
 The log shows `the car took route 0x315 back`, `another source took over`, and each new request. The iDrive app's log
-shows `iDrive's entertainment source is 0x…` as it changes. This part needs `audio-wifi` in place as iDrive starts,
+shows `iDrive's entertainment source is 0x…` as it changes. This part needs sound over Wi-Fi on as iDrive starts,
 like the cluster below. Tested on PC only.
 
 An announcement while Android Auto's music isn't playing, over the radio for example, doesn't take the music route,
@@ -189,18 +210,42 @@ LD_LIBRARY_PATH=/usr/local/lib:/usr/lib:/lib /tmp/evo-sound tone entertainment 6
 `tools/car_sound_probe.sh <situation>` changes nothing. It records what the head unit declares and which outputs each
 source opens. Run it once each for the radio, Bluetooth, CarPlay and a navigation announcement, then compare.
 
-## Bluetooth audio when the phone connects (experimental)
+## Voice control and the radio
+
+With Android Auto on screen, a short press of the steering-wheel voice button starts your phone's Assistant, as a
+short press starts Siri with CarPlay. A long press stays iDrive's voice control, and with Android Auto off screen the
+button behaves as before. The car's microphone goes to the phone when Android Auto asks for it. If another program
+holds the microphone, the service asks again every 100 ms for up to 10 seconds; a capture that sends no sound for
+2 seconds is closed, and after three silent failures in a row it rests until the next request.
+
+"Hey Google" is handled by the phone, not the head unit. In the Google app, turn on Voice Match and allow the
+Assistant while the phone is locked or connected to Android Auto. Without those phone settings the steering-wheel
+button still starts the Assistant, but the phone does not listen for "Hey Google".
+
+While Android Auto is on screen, the app keeps iDrive on its blank page. When the FM tuner changes frequency and
+raises iDrive's station page (screen 523), or when sound plays over Wi-Fi and the car opens its Media/Radio list
+(screen 20) as it grants Android Auto's music route, the app returns iDrive to the blank page at once, up to 4 times
+in 10 seconds, so Android Auto stays visible. With sound over Bluetooth, the Media/Radio list is an ordinary iDrive
+screen. Keys left to iDrive, such as MENU and MAP, still open iDrive's screens, and after 4 raised screens in
+10 seconds Android Auto steps aside as it does for a key. While Android Auto is on screen, MEDIA opens Android Auto's
+media app. If iDrive also opens its short list of sources (screen 2026) over the blank state, the app closes the list
+with its own popup and returns to the blank state; if iDrive keeps the list for 2 seconds or more, Android Auto steps
+aside for it like any popup. Returning to Android Auto asks for the music route again, so the radio stops when Android
+Auto takes over, and announcements play over the radio on route `0x31a`.
+
+## Bluetooth audio
 
 > [!WARNING]
-> Nobody has tried this in a car yet.
+> The automatic source switch has been tested on a PC only.
 
-When sound goes over Bluetooth, the car only plays Android Auto's sound while iDrive's source is Bluetooth audio. With
-the `select-bt-audio` file, the iDrive app picks that source for you when the phone connects. It sends iDrive's own
-"mode player select" event for Bluetooth audio (focus ID 2270, player type 13) to iDrive's event queue, just as choosing
-*Bluetooth audio* in the Media source list does. The app keeps hold of that queue from the moment iDrive creates it.
+When sound goes over Bluetooth, the car only plays Android Auto's sound while iDrive's source is Bluetooth audio. The
+iDrive app picks that source for you whenever Android Auto comes on screen, including when you return to Android Auto
+from the radio. It sends iDrive's own "mode player select" event for Bluetooth audio (focus ID 2270, player type 13)
+to iDrive's event queue, just as choosing *Bluetooth audio* in the Media source list does. The app keeps hold of that
+queue from the moment iDrive creates it.
 
-- It happens once per connection. During a call or in reverse the app waits, and after 2 minutes it gives up and leaves
-  the source as it is.
+- It happens once each time Android Auto comes on screen, and also when sound over Wi-Fi gives up while Android Auto
+  is shown. During a call or in reverse the app waits, and after 2 minutes it gives up and leaves the source as it is.
 - If iDrive's media app is in front, iDrive also opens its Bluetooth audio screen. For 2 seconds the app holds back
   iDrive leaving the Android Auto screen, the same way it does when NAV, MEDIA or COM opens an Android Auto app.
 - If the phone's Bluetooth audio isn't connected yet, iDrive drops the current source and starts Bluetooth audio once
@@ -208,19 +253,25 @@ the `select-bt-audio` file, the iDrive app picks that source for you when the ph
 - The app sends nothing if it didn't find iDrive's event queue when it started, or if `sendEvent` isn't at the address
   it had on `202306092158`. With logs on, `app.log` says which.
 
+Sound uses Bluetooth when sound over Wi-Fi is off in the settings, when its sound library is missing, or after it was
+given up for this run. With no `audio-wifi` file, the `select-bt-audio` file selects Bluetooth:
+
 ```sh
-touch /var/local/data/AA/select-bt-audio    # from the next phone connection
+touch /var/local/data/AA/select-bt-audio    # with no audio-wifi file
 rm /var/local/data/AA/select-bt-audio
+printf 'off\n' > /var/local/data/AA/audio-wifi    # Bluetooth; delete the file to return to the default
+touch /var/local/data/AA/maintenance    # logs, when needed
 ```
 
-## Flare Drive QR code
+## Mini-AA QR code
 
 > [!NOTE]
 > This works in the reference car since 0.1.4. The PIN screen and the picture use parts of iDrive that no other app on
 > this head unit uses. With logs on, the app's log records each step.
 
-The Android Auto menu has a *Flare Drive* row above *Help*. It asks for a PIN, then shows a QR code. [Flare Drive](https://github.com/CallMeLewis/flare-drive-app) scans
-the code to join the car's Wi-Fi and find the head unit. The code holds the Wi-Fi name and password, read from wland's
+The Android Auto menu has a *Mini-AA* row above *Hilfe*. It asks for a PIN, then shows a QR code. Mini-AA scans
+the code to join the car's Wi-Fi and find the head unit. The code keeps the `flaredrive://car` link scheme, so
+Flare Drive can still scan it. The code holds the Wi-Fi name and password, read from wland's
 `/tmp/wland/ap.conf`, and the head unit's address on `wlan0`. It never holds the root password. On first use you choose
 a PIN of 4 to 8 digits and type it twice.
 
@@ -240,7 +291,7 @@ rm /var/local/data/AA/flare-pin
 
 ## Logs
 
-Without the `maintenance` file, AA-EntryNav logs nothing, either to flash or to memory. To chase a fault, turn logs on,
+Without the `maintenance` file, EntryNav2-AA logs nothing, either to flash or to memory. To chase a fault, turn logs on,
 make the fault happen again, copy the logs off, then turn them off.
 
 ```sh

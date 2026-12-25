@@ -134,13 +134,11 @@ EvoKnob::EvoKnob()
       phoneToIdrive_(false),
       wheelRepeat_(false),
       telDown_(false),
-      voiceDown_(false),
-      voiceSent_(false),
-      voiceSinceMs_(0),
       wheelCb_(nullptr),
       wheelUser_(nullptr),
       rollerDown_(false),
       wheelLogs_(0),
+      voiceLogs_(0),
       volumeSteps_(0),
       otherProtocolLogged_(false),
       messages_(0),
@@ -255,18 +253,31 @@ void EvoKnob::forwardKey(uint32_t keycode, const char* what) {
     sent_ += 2;
 }
 
-void EvoKnob::onTick(uint32_t nowMs) {
-    if (!voiceDown_ || voiceSent_ || nowMs - voiceSinceMs_ < kVoiceHoldMs) {
-        return;
-    }
-    voiceSent_ = true;
+void EvoKnob::voiceKey() {
     const bool send = mode_ == INPUT_FORWARD && owned_ && cb_ && !phoneToIdrive_;
-    ELOG("Knob", "steering wheel voice button held %u ms: %s", kVoiceHoldMs,
-         send             ? "-> Android Auto (assistant)"
-         : phoneToIdrive_ ? "call in progress: left to iDrive"
-                          : "Android Auto not on screen: iDrive");
     if (send) {
-        forwardKey(aa::AAK_SEARCH, "WHEEL_VOICE");
+        aa::CcsEvent e;
+        e.kind = 1;
+        e.keycode = aa::AAK_SEARCH;
+        e.delta = 0;
+        e.what = "VOICE";
+        e.down = 1;
+        cb_(e, user_);
+        e.down = 0;
+        cb_(e, user_);
+        sent_ += 2;
+    }
+    if (++voiceLogs_ <= 30) {
+        if (send) {
+            ELOG("Knob", "steering wheel voice key: -> Android Auto VOICE code=%u (the Assistant asked)",
+                 aa::AAK_SEARCH);
+        } else {
+            ELOG("Knob", "steering wheel voice key: the Assistant not asked, %s",
+                 phoneToIdrive_           ? "call in progress: left to iDrive"
+                 : !owned_                ? "Android Auto not on screen"
+                 : mode_ != INPUT_FORWARD ? "input not forwarded to Android Auto"
+                                          : "no key callback");
+        }
     }
 }
 
@@ -346,25 +357,10 @@ void EvoKnob::onMessage(const VmostMsgView& m) {
         } else if (tel == 0) {
             telDown_ = false;
         }
-        // The steering wheel voice button: Android Auto's voice key, which starts the phone's assistant (Gemini or
-        // Google Assistant, whichever the phone uses), on the same conditions as the phone button. iDrive receives
-        // the press too: this is a copy, nothing is taken from it.
-        // Only a hold reaches Android Auto (kVoiceHoldMs): a tap is iDrive's, which starts its own voice control on a
-        // release within 750 ms and ignores a longer press. The hold is timed by onTick, so the assistant starts
-        // while the button is still held.
-        const int voice = decodeVoiceButton(m);
+        // The steering wheel voice button is read here for the log only: the key reaches Android Auto through the
+        // iDrive app's hook (hmiapp/voice_key.hpp), which asks the service for "voice" (EvoKnob::voiceKey()), while
+        // this vMOST copy takes nothing from iDrive.
         const uint32_t now = monoMs();
-        if (voice == 1 && !voiceDown_) {
-            voiceDown_ = true;
-            voiceSent_ = false;
-            voiceSinceMs_ = now;
-        } else if (voice == 0 && voiceDown_) {
-            onTick(now);  // a hold whose last tick was missed still counts
-            if (!voiceSent_) {
-                ELOG("Knob", "steering wheel voice button: a tap, left to iDrive");
-            }
-            voiceDown_ = false;
-        }
         // The steering wheel roller: roll up or down, then push, for the previous or next track. iDrive receives both
         // too and shows its cluster message, which plays nothing while Android Auto's sound plays over Wi-Fi
         // (platform/wheel_roller.hpp).
@@ -548,7 +544,7 @@ void EvoKnob::run() {
                 int tr = vmost_.send(&tm);
                 ELOG("Knob", "steering wheel phone button 15.%02x function 0x%03x: read (Get) %s (%d)",
                      kVolumeMflInstance, kMflTelephoneFkt, tr == 0 ? "sent" : "not sent", tr);
-                // The voice button: the same read-only Get, which opens vmostd's filter for it.
+                // The voice button: the same read-only Get, for the log only (the key goes through voice_key.hpp).
                 VmostMsgOut vm2;
                 buildVmostGet(vm2, kVolumeFblock, kVolumeMflInstance, kMflVoiceFkt, dummy);
                 const int vr2 = vmost_.send(&vm2);
@@ -610,7 +606,6 @@ void EvoKnob::run() {
             if (!owned_) {
                 releaseHeldKeys("picture gone");  // within 100 ms of the picture leaving
             }
-            onTick(monoMs());
             if (protocol_.olderDue(monoMs())) {
                 ELOG("Knob", "no CCS35up status %d ms after its reads: trying the older CCS protocol",
                      static_cast<int>(aa::CcsProtocol::kSilenceMs));

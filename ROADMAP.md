@@ -34,22 +34,22 @@ The trial run on 10 November 2026, before 0.1.0, was in the maintenance profile.
 | Problem | Why | Next step |
 |---|---|---|
 | MAP opens BMW's map instead of Android Auto's navigation | MAP gives the screen back to iDrive, by choice for now | not decided |
-| Sound over the car's Bluetooth is limited in quality and clips the start of voice prompts | sound over Wi-Fi exists but is experimental and off by default | try the `audio-wifi` file in a car |
+| Sound over the car's Bluetooth is limited in quality and clips the start of voice prompts | sound over Wi-Fi is on by default and falls back to Bluetooth if the car does not take the audio route | try the return from radio and the fallback in a car |
 | On head units with 2.4 GHz-only Wi-Fi, which shares the radio with Bluetooth, the wireless picture lags and stutters (measured on `202306092158`) | the car's radio | Android Auto over a USB cable (experimental, `usb` file), or a wireless adapter on the cable |
-| Opening parking assistance without reverse gear leaves Android Auto in the background until "Open Android Auto" | AA-EntryNav can't tell which screen iDrive shows | fixed before 0.1.0 (comes back when iDrive returns focus), tested on PC only |
+| Opening parking assistance without reverse gear leaves Android Auto in the background until "Open Android Auto" | EntryNav2-AA can't tell which screen iDrive shows | fixed before 0.1.0 (comes back when iDrive returns focus), tested on PC only |
 | During a call, the iDrive controller also moves through iDrive's call screen | the same | read which screen iDrive shows |
 | The head-up display arrow stays away after a speed limit sign, and stays hidden beyond 1.6 km | how the cluster behaves | needs study |
 | The cluster always showed the roundabout exit text in French | the text was fixed | fixed before 0.1.0 (follows the phone's language), tested on PC only |
-| Every car had the same identity, so a phone used in two cars with AA-EntryNav mixed them up | `vehicleId` was fixed | fixed before 0.1.0 (`id=` line of the `vehicle` file), tested on PC only |
+| Every car had the same identity, so a phone used in two cars with EntryNav2-AA mixed them up | `vehicleId` was fixed | fixed before 0.1.0 (`id=` line of the `vehicle` file), tested on PC only |
 
 ## Experimental features
 
 | Feature | State |
 |---|---|
-| Sound over Wi-Fi instead of Bluetooth | not yet tried in a car |
+| Sound over Wi-Fi instead of Bluetooth | on by default; falls back to Bluetooth after 15 s if the car does not take the route. The return from radio and the fallback have been tested on a PC only |
 | Android Auto over a USB cable | off by default, tried in a car. Pairing stays in iDrive |
 | Wireless off, cable only | off by default, not yet tried in a car |
-| iDrive switches to Bluetooth audio as the phone connects | off by default (`select-bt-audio`), not yet tried in a car |
+| iDrive switches to Bluetooth audio whenever Android Auto comes on screen | automatic when sound over Wi-Fi is off or unavailable; tested on a PC only |
 
 ## Later
 

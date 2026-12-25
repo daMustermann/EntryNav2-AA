@@ -36,7 +36,7 @@ message like "no entertainment source selected", and the track does not change. 
 `EvoKnob::onVmost` handles steering-wheel volume, telephone and voice events. It has no search-switch or scroll
 decoder and no next/previous-track forwarding. `tools/evo_mfl.cpp` already reads the named search-switch and special
 functions for diagnosis. `EvoAudio` requests an audio route, but this does not establish that iDrive recognises an
-entertainment player. `BtAudioPlan` deliberately does not select Bluetooth audio when `audio-wifi` exists.
+entertainment player. `BtAudioPlan` does not select Bluetooth audio while sound over Wi-Fi is active.
 
 Missing input handling is established from the code. The relationship between player selection and the cluster
 warning remains a hypothesis to test. Receiving copied buttons does not stop iDrive from processing them too.

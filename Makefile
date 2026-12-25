@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# AA-EntryNav: wireless Android Auto for EntryNav2 (EntryEVO, Linux ARMv7 hard-float, glibc 2.15).
+# EntryNav2-AA: wireless Android Auto for EntryNav2 (EntryEVO, Linux ARMv7 hard-float, glibc 2.15).
 #
 # ARM targets build in the docker image entrynav2-tc:4.7 (GCC 4.7.2 armhf) through toolchain/tc.sh, which mounts the
 # project on /work and a copy of the car's system on /sysroot (read-only). From the repository root:
@@ -93,7 +93,7 @@ HMI_SRC = hmiapp/entry_aa_app.cpp hmiapp/bmw_framework.cpp hmiapp/app_log.cpp hm
           hmiapp/service_link.cpp hmiapp/car_signals.cpp hmiapp/hold_machine.cpp hmiapp/bt_audio.cpp \
           hmiapp/car_coding.cpp hmiapp/flare_page.cpp hmiapp/qr_code.cpp hmiapp/qr_png.cpp hmiapp/cluster_player.cpp \
           hmiapp/hmi_thread.cpp hmiapp/cluster_title.cpp hmiapp/cover_art.cpp hmiapp/app_step.cpp \
-          hmiapp/hmi_affinity.cpp
+          hmiapp/hmi_affinity.cpp hmiapp/voice_key.cpp
 HMI_OBJ = $(HMI_SRC:.cpp=.o)
 HMI_LIBDIRS = -L$(SYSROOT)/opt/hmi/lib -Wl,-rpath-link,$(SYSROOT)/opt/hmi/lib
 hmiapp: hmiapp/libAAEntryNav.so
@@ -174,7 +174,8 @@ tests/evo-check-host:
 #   make -j24 --output-sync=target test-host     (make check does this by itself, with JOBS)
 HOST_TESTS = \
     host-evo-elf host-spp-snapshot host-trial-recovery host-evo-ilm host-video-presentation host-evo-input \
-    host-evo-control host-peek-timing host-aside-wait host-sdr-g20 host-evo-sdr host-evo-wlan host-knob-fallback \
+    host-evo-control host-evo-mic host-voice-key host-peek-timing host-aside-wait host-sdr-g20 host-evo-sdr \
+    host-evo-wlan host-knob-fallback \
     host-usb host-usb-link host-spawn-attr host-popup-peek host-hold-machine host-bt-audio-plan \
     host-car-identity host-pin-lock host-qr-code host-flare-link host-qr-png host-crash-guard host-setup \
     host-release-version host-log-profile host-pb host-volume-pill host-volume-filter host-audio-mixer \
@@ -184,7 +185,8 @@ HOST_TESTS = \
     host-no-inherit host-session-phone host-wireless-phone host-parsers host-alps-spp host-bluez-adapter host-kombi-phone host-kombi-display \
     host-kombi-graph host-kombi-guide host-kombi-client host-kombi-nav host-bmw-guidance host-kombi-golden \
     host-evo-gps host-gps-wire-oracle host-evo-capture host-evo-ric
-.PHONY: $(HOST_TESTS) tests/fake-vmostclient.so tests/fake-vmostclient-nosym.so tests/fake-asound.so
+.PHONY: $(HOST_TESTS) tests/fake-vmostclient.so tests/fake-vmostclient-nosym.so tests/fake-asound.so \
+    tests/fake-libasound.so
 test-host: $(HOST_TESTS)
 
 host-evo-elf:
@@ -209,6 +211,12 @@ host-evo-input:
 host-evo-control:
 	$(HOST_CXX) $(HOST_FLAGS) tests/test_evo_control.cpp platform/evo_control.cpp -o tests/test-evo-control
 	./tests/test-evo-control
+host-evo-mic: tests/fake-libasound.so
+	$(HOST_CXX) $(HOST_FLAGS) tests/test_evo_mic.cpp platform/evo_mic.cpp -ldl -o tests/test-evo-mic
+	./tests/test-evo-mic $(CURDIR)/tests/fake-libasound.so
+host-voice-key:
+	$(HOST_CXX) $(HOST_FLAGS) tests/test_voice_key.cpp -o tests/test-voice-key
+	./tests/test-voice-key
 host-peek-timing:
 	$(HOST_CXX) $(HOST_FLAGS) tests/test_peek_timing.cpp platform/peek_timing.cpp -o tests/test-peek-timing
 	./tests/test-peek-timing
@@ -314,6 +322,9 @@ host-wheel-roller:
 	./tests/test-wheel-roller
 tests/fake-asound.so:
 	gcc -std=c99 -Wall -Wextra -Werror -shared -fPIC tests/fake_asound.c -o tests/fake-asound.so
+tests/fake-libasound.so:
+	gcc -std=c99 -Wall -Wextra -Werror -shared -fPIC -Wl,-soname,libasound.so.2 tests/fake_libasound.c -pthread \
+	    -o tests/fake-libasound.so
 host-evo-audio: tests/fake-asound.so tests/fake-vmostclient.so
 	$(HOST_CXX) $(HOST_FLAGS) tests/test_evo_audio.cpp platform/evo_audio.cpp platform/evo_alsa_out.cpp \
 	    platform/audio_route.cpp platform/vmost_client.cpp platform/evo_process.cpp -ldl -o tests/test-evo-audio

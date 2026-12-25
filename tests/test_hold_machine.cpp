@@ -41,7 +41,7 @@ int g_failures = 0;
 
 class Recorder : public HoldIo {
 public:
-    Recorder() : appKey(false), appKeyAt(0), clock(nullptr), dateShift(0), reads(0) {}
+    Recorder() : appKey(false), appKeyAt(0), hardKey(false), hardKeyAt(0), clock(nullptr), dateShift(0), reads(0) {}
     void triggerEvent(unsigned event) override {
         char text[16];
         snprintf(text, sizeof(text), "event %u", event);
@@ -66,12 +66,21 @@ public:
         appKey = false;
         out.push_back("app key removed");
     }
+    bool hardKeyAge(long* ageS) override {
+        if (!hardKey) {
+            return false;
+        }
+        *ageS = *clock + dateShift - hardKeyAt;
+        return true;
+    }
 
     std::vector<std::string> out;
     std::vector<std::string> logs;
     ServiceState service;
     bool appKey;
-    long appKeyAt;      // the date the app key file was written
+    long appKeyAt;  // the date the app key file was written
+    bool hardKey;
+    long hardKeyAt;     // the date a key left to iDrive was pressed
     const long* clock;  // the machine's clock (Car::now)
     long dateShift;     // the car's date minus that clock: changes when the date is set
     int reads;
@@ -100,10 +109,11 @@ struct Car {
     }
     void service(const char* state, int pid, int overlay) { io.service = ServiceState(state, pid, overlay); }
     void overlay(int on) { io.service.overlay = on; }
+    void wifiAudio(int on) { io.service.wifiAudio = on; }
 
     // iDrive's notifications.
     void menu(bool focused) { hold.menuFocus(kMenuState, focused, now, ms); }
-    void blankFocus(bool focused) { hold.aaFocus(focused); }
+    void blankFocus(bool focused) { hold.aaFocus(focused, now); }
     void blankVisible(bool visible) { hold.aaVisible(visible, now); }
     // iDrive on the blank state: the menu loses the focus, the blank state takes it and shows.
     void blankShown() {
@@ -117,6 +127,15 @@ struct Car {
         blankVisible(false);
     }
     void call(bool on) { hold.callChanged(on, now); }
+    void screen(int value) { hold.screenChanged(value); }
+    // MEDIA with Android Auto on screen: the service writes its app key file, iDrive opens its list of sources over the
+    // blank state, which stays visible.
+    void mediaOverBlank() {
+        io.appKey = true;
+        io.appKeyAt = now;
+        screen(evo::app::kSourceListScreen);
+        blankFocus(false);
+    }
     // driving.gear: true when the app tells the service at once (car_signals.cpp).
     bool gear(int value) { return hold.gearChanged(value, now); }
 
@@ -1049,6 +1068,177 @@ void appKeys() {
     }
 }
 
+// iDrive's FM station page (523) and Media/Radio list (20) raised by itself: event 52 at once, bounded; a key left to
+// iDrive just before is the driver's choice, and any other screen steps aside as before.
+void raisedScreens() {
+    {  // the tuner followed the station: back to the blank state at the first poll
+        Car c;
+        heldOnBlank(c);
+        c.screen(evo::app::kRadioStationScreen);
+        c.blankLeft();
+        CHECK_OUT(c, "");
+        c.poll();
+        CHECK_OUT(c, "event 52");
+        CHECK(c.logged("iDrive raised its radio page (screen 523) without a key: back to state 13, 1 of 4 in 10 s"));
+        CHECK(c.hold.holding());
+        c.blankShown();
+        c.polls(3);
+        CHECK_OUT(c, "");
+    }
+    {  // the Media/Radio list opened when the music route was built, while sound plays over Wi-Fi
+        Car c;
+        heldOnBlank(c);
+        c.screen(evo::app::kMediaListScreen);
+        c.blankLeft();
+        c.poll();
+        CHECK_OUT(c, "event 52");
+        CHECK(c.logged("iDrive raised its Media/Radio list (screen 20) without a key"));
+    }
+    {  // the Media/Radio list with sound over Bluetooth is an ordinary iDrive screen
+        Car c;
+        heldOnBlank(c);
+        c.wifiAudio(0);
+        c.screen(evo::app::kMediaListScreen);
+        c.blankLeft();
+        c.poll();
+        CHECK_OUT(c, "");
+        c.poll();
+        CHECK_OUT(c, "hide");
+    }
+    {  // the FM station page is still won back with sound over Bluetooth
+        Car c;
+        heldOnBlank(c);
+        c.wifiAudio(0);
+        c.screen(evo::app::kRadioStationScreen);
+        c.blankLeft();
+        c.poll();
+        CHECK_OUT(c, "event 52");
+    }
+    {  // four times in 10 s won back; the fifth steps aside as a hard key
+        Car c;
+        heldOnBlank(c);
+        for (int i = 0; i < 4; ++i) {
+            c.screen(evo::app::kRadioStationScreen);
+            c.blankLeft();
+            c.poll();
+            CHECK_OUT(c, "event 52");
+            c.blankShown();
+        }
+        c.screen(evo::app::kRadioStationScreen);
+        c.blankLeft();
+        c.poll();
+        CHECK_OUT(c, "");
+        CHECK(c.logged("iDrive's radio page again, 4 times in 10 s: Android Auto steps aside this time"));
+        c.poll();
+        CHECK_OUT(c, "hide");
+    }
+    {  // a key left to iDrive just before: the driver's choice, the hard key step aside
+        Car c;
+        heldOnBlank(c);
+        c.io.hardKey = true;
+        c.io.hardKeyAt = c.now;
+        c.screen(evo::app::kRadioStationScreen);
+        c.blankLeft();
+        c.poll();
+        CHECK_OUT(c, "");
+        CHECK(c.logged("iDrive's radio page 1 s after a key left to iDrive: the driver's choice"));
+        c.poll();
+        CHECK_OUT(c, "hide");
+    }
+    {  // an old key file does not explain the screen
+        Car c;
+        heldOnBlank(c);
+        c.io.hardKey = true;
+        c.io.hardKeyAt = c.now - 7;
+        c.screen(evo::app::kRadioStationScreen);
+        c.blankLeft();
+        c.poll();
+        CHECK_OUT(c, "event 52");
+    }
+    {  // any other iDrive screen still makes Android Auto step aside
+        Car c;
+        heldOnBlank(c);
+        c.screen(681);
+        c.blankLeft();
+        c.poll();
+        CHECK_OUT(c, "");
+        c.poll();
+        CHECK_OUT(c, "hide");
+    }
+}
+
+// MEDIA with Android Auto on screen: iDrive's list of sources (FM, Bluetooth audio) takes the focus over the visible
+// blank state (F20).
+void sourceList() {
+    {  // closed under our own popup, the picture never aside
+        Car c;
+        heldOnBlank(c);
+        c.mediaOverBlank();
+        CHECK_OUT(c, "app key removed, own popup 1");  // before any poll
+        CHECK(c.logged("our own popup opened (event 55) to ask under it"));
+        c.poll();
+        CHECK_OUT(c, "");
+        c.poll();
+        CHECK_OUT(c, "event 52, own popup 0");
+        CHECK(c.logged("asked under our own popup over iDrive's source list"));
+        c.blankFocus(true);
+        c.polls(5);
+        CHECK_OUT(c, "");
+        CHECK(c.hold.holding() && !c.hold.popupPeek());
+    }
+    {  // the service's app key file written after the focus changed: at the poll
+        Car c;
+        heldOnBlank(c);
+        c.screen(evo::app::kSourceListScreen);
+        c.blankFocus(false);
+        CHECK_OUT(c, "");
+        c.io.appKey = true;
+        c.io.appKeyAt = c.now;
+        c.poll();
+        CHECK_OUT(c, "app key removed, own popup 1");
+    }
+    {  // Android Auto left the screen since the last poll: nothing opened when the focus changes
+        Car c;
+        heldOnBlank(c);
+        c.overlay(0);
+        c.mediaOverBlank();
+        CHECK_OUT(c, "");
+    }
+    {  // iDrive keeps its list: a popup like any other, then back when it closes
+        Car c;
+        heldOnBlank(c);
+        c.mediaOverBlank();
+        c.polls(3);
+        CHECK_OUT(c, "app key removed, own popup 1, event 52, own popup 0");
+        c.poll();
+        CHECK_OUT(c, "popup 1");
+        c.polls(5);
+        CHECK_OUT(c, "");
+        c.blankFocus(true);
+        c.poll();
+        CHECK_OUT(c, "popup 0");
+    }
+    {  // closed by the driver before our popup was used: our popup is not left open
+        Car c;
+        heldOnBlank(c);
+        c.mediaOverBlank();
+        c.poll();
+        c.take();
+        c.blankFocus(true);
+        CHECK_OUT(c, "own popup 0");
+        c.polls(3);
+        CHECK_OUT(c, "");
+    }
+    {  // that list without the MEDIA key: Android Auto steps aside at once, as before
+        Car c;
+        heldOnBlank(c);
+        c.screen(evo::app::kSourceListScreen);
+        c.blankFocus(false);
+        c.poll();
+        CHECK_OUT(c, "popup 1");
+    }
+}
+
 void hardKeys() {
     {  // MENU: confirmed on a second poll, Android Auto steps aside; no event when it does
         Car c;
@@ -1272,6 +1462,8 @@ int main() {
     calls();
     appKeys();
     screenChangeForBluetoothAudio();
+    raisedScreens();
+    sourceList();
     hardKeys();
     stepsAsideByItself();
     backToBlankWhileMinimized();
@@ -1284,8 +1476,6 @@ int main() {
     puts(
         "PASS hold machine: its clock, manual open, automatic start through the menu, refusals, waiting aside, our own "
         "popup over an iDrive screen and never left behind, BACK, popups, driving mode, reverse, calls, app keys, the "
-        "Bluetooth audio "
-        "switch, "
-        "hard keys, stepping aside, service restart");
+        "Bluetooth audio switch, raised screens, the MEDIA source list, hard keys, stepping aside, service restart");
     return 0;
 }

@@ -18,6 +18,7 @@
 #include "../core/played_acks.hpp"
 #include "../core/rate_converter.hpp"
 #include "../platform/audio_route.hpp"
+#include "../platform/audio_wifi_setting.hpp"
 #include "../platform/evo_alsa_out.hpp"
 #include "../platform/evo_audio.hpp"
 #include "../platform/evo_log.hpp"
@@ -111,8 +112,31 @@ void send(evo::EvoAudio& audio, uint8_t channel, const std::vector<int16_t>& sam
 
 void settingsFile() {
     evo::AudioSettings s;
-    CHECK(s.pcm == "entertainment" && s.gainPercent == 100 && s.duckPercent == 30 && s.route == 0x315);
-    CHECK(!evo::loadAudioSettings(pathOf("none").c_str(), s));  // no file: sound stays on Bluetooth
+    CHECK(s.pcm == "entertainment" && s.gainPercent == 100 && s.duckPercent == 30 && s.route == 0x315 && s.enabled);
+    CHECK(!evo::loadAudioSettings(pathOf("none").c_str(), s) && s.enabled);  // no file: defaults, sound over Wi-Fi on
+    for (const char* text : {"off\n", "off\non\noff\n"}) {
+        evo::AudioSettings disabled;
+        writeAll(pathOf("settings"), text);
+        CHECK(evo::loadAudioSettings(pathOf("settings").c_str(), disabled) && !disabled.enabled);
+    }
+    {
+        evo::AudioSettings enabled;
+        writeAll(pathOf("settings"), "off\non\n");
+        CHECK(evo::loadAudioSettings(pathOf("settings").c_str(), enabled) && enabled.enabled);
+        evo::AudioSettings blank;
+        writeAll(pathOf("settings"), "");
+        CHECK(evo::loadAudioSettings(pathOf("settings").c_str(), blank) && blank.enabled);
+    }
+    // The shared on/off choice the iDrive app also reads (platform/audio_wifi_setting.hpp).
+    CHECK(evo::audioWifiSelected(pathOf("settings").c_str(), pathOf("select").c_str()));
+    writeAll(pathOf("select"), "");
+    CHECK(!evo::audioWifiSelected(pathOf("none").c_str(), pathOf("select").c_str()));  // select-bt-audio, no file
+    writeAll(pathOf("settings"), "off\r\n");
+    CHECK(!evo::audioWifiSelected(pathOf("settings").c_str(), pathOf("select").c_str()));  // the file wins
+    writeAll(pathOf("settings"), "off\non\n");
+    CHECK(evo::audioWifiSelected(pathOf("settings").c_str(), pathOf("select").c_str()));
+    writeAll(pathOf("select"), "");
+    unlink(pathOf("select").c_str());
     writeAll(pathOf("settings"), "");
     CHECK(evo::loadAudioSettings(pathOf("settings").c_str(), s) && s.pcm == "entertainment" && s.gainPercent == 100);
     CHECK(s.route == 0x315);  // an empty file (Flare Drive's switch): CarPlay's media route to "entertainment"
@@ -636,6 +660,11 @@ size_t mediaBuilds() {
     return n;
 }
 
+std::atomic<int> g_unavailable(0);
+void onUnavailable(void*) {
+    ++g_unavailable;
+}
+
 // Music as a phone sends it, 20 ms at a time on the real clock, for ms or until the media route has had `builds`
 // builds. The time it took.
 uint32_t playMusic(evo::EvoAudio& audio, uint32_t ms, size_t builds = 0) {
@@ -696,15 +725,28 @@ void mediaRoute() {
         CHECK(mediaBuilds() == 4 && took >= 180);
         answerBuild(true);
         audio.carSource(evo::EvoAudio::kSourcePlays);
-        // Another source took over: not asked while the music goes on, only once the phone starts it again.
+        // Another source took over: not asked while Android Auto is off screen, even as the music goes on.
+        audio.screenHidden();
         audio.carSource(evo::EvoAudio::kSourceOther);
         CHECK(!audio.holdsRoute());
         playMusic(audio, 500);
         CHECK(mediaBuilds() == 4);
+        // Android Auto comes back on screen: asked again at once, though the phone never stopped its music.
+        audio.screenShown();
+        playMusic(audio, 1000, 5);
+        CHECK(mediaBuilds() == 5 && audio.holdsRoute());
+        answerBuild(true);
+        audio.carSource(evo::EvoAudio::kSourcePlays);
+        // The phone starts its music again after another source: asked again too.
+        audio.screenHidden();
+        audio.carSource(evo::EvoAudio::kSourceOther);
+        CHECK(!audio.holdsRoute());
+        playMusic(audio, 500);
+        CHECK(mediaBuilds() == 5);
         audio.stream(aa::channel::kMediaAudio, false, 0);
         audio.stream(aa::channel::kMediaAudio, true, 0);
-        playMusic(audio, 1000, 5);
-        CHECK(mediaBuilds() == 5);
+        playMusic(audio, 1000, 6);
+        CHECK(mediaBuilds() == 6 && audio.holdsRoute());
         answerBuild(true);
         audio.carSource(evo::EvoAudio::kSourcePlays);
         // iDrive brings Android Auto's source back by itself: held again, not asked for.
@@ -712,7 +754,7 @@ void mediaRoute() {
         audio.carSource(evo::EvoAudio::kSourcePlays);
         CHECK(audio.holdsRoute());
         playMusic(audio, 300);
-        CHECK(mediaBuilds() == 5);
+        CHECK(mediaBuilds() == 6);
         // The session ends: the route is given back once.
         audio.sessionEnded();
         CHECK(!audio.holdsRoute() && waitForRoutesOf(false, 0x315, 1));
@@ -745,6 +787,66 @@ void mediaRoute() {
         CHECK(waitForRoutesOf(false, 0x315, 1));
         answerBuild(true);  // late: changes nothing
         CHECK(!audio.holdsRoute());
+    }
+    {
+        // Android Auto on screen with music waiting, but the car does not grant the route: after fallbackMs, sound
+        // over Wi-Fi is given up for this run, the route is released and the service is told once.
+        forget();
+        clearRoutes();
+        g_unavailable = 0;
+        evo::AudioSettings f;
+        f.pcm = "entertainment";
+        f.route = 0x315;
+        f.promptRoute = 0;
+        evo::EvoAudio::RouteTimes quick;
+        quick.retryMs = 200;
+        quick.retryMaxMs = 400;
+        quick.confirmMs = 1000;
+        quick.steadyMs = 1000;
+        quick.fallbackMs = 300;
+        quick.tries = 8;
+        evo::EvoAudio audio;
+        audio.setRouteTimesForTest(quick);
+        audio.setUnavailable(onUnavailable, nullptr);
+        CHECK(audio.start(f) && audio.usable());
+        audio.screenShown();
+        audio.stream(aa::channel::kMediaAudio, true, 0);
+        playMusic(audio, 800);  // the build is never answered
+        CHECK(g_unavailable == 1 && !audio.usable() && !audio.holdsRoute());
+        CHECK(waitForRoutesOf(false, 0x315, 1));
+        const size_t builds = mediaBuilds();
+        playMusic(audio, 200);
+        CHECK(mediaBuilds() == builds);  // no more route requests after giving up
+        audio.stop();
+        // Off screen, the same wait never gives up: a radio chosen in iDrive keeps playing.
+        forget();
+        clearRoutes();
+        g_unavailable = 0;
+        evo::EvoAudio hidden;
+        hidden.setRouteTimesForTest(quick);
+        hidden.setUnavailable(onUnavailable, nullptr);
+        CHECK(hidden.start(f) && hidden.usable());
+        hidden.screenHidden();
+        hidden.stream(aa::channel::kMediaAudio, true, 0);
+        playMusic(hidden, 500);
+        CHECK(g_unavailable == 0 && hidden.usable());
+        hidden.stop();
+        // The music stream opens but sends no sound: the fallback still runs on time while Android Auto is shown.
+        forget();
+        clearRoutes();
+        g_unavailable = 0;
+        evo::EvoAudio silent;
+        silent.setRouteTimesForTest(quick);
+        silent.setUnavailable(onUnavailable, nullptr);
+        CHECK(silent.start(f) && silent.usable());
+        silent.screenShown();
+        silent.stream(aa::channel::kMediaAudio, true, 0);
+        const uint32_t silentStart = evo::monoMs();
+        while (g_unavailable == 0 && evo::monoMs() - silentStart < 1500) {
+            usleep(10000);
+        }
+        CHECK(g_unavailable == 1 && !silent.usable());
+        silent.stop();
     }
     unsetenv("FAKE_ASOUND_PACE");
     evo::setAudioRouteRequesterForTest(nullptr);
@@ -848,7 +950,8 @@ int main(int argc, char** argv) {
         "unknown format silent, session end, media reported once played, sound in real time without a gap, music paced "
         "by its acks, PCM that does not open, underrun, no "
         "library, prompts on their own PCM and route (granted, refused, with the music, at the session's end), the "
-        "music's route asked again when refused, taken back or never played, and left to another source; the route "
+        "music's route asked again when refused, taken back, never played, taken by another source and asked again "
+        "when Android Auto comes back on screen, sound over Wi-Fi given up after fallbackMs while shown; the route "
         "helper lets the vMOST connection go once when vmostd leaves");
     return 0;
 }

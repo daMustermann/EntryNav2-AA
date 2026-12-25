@@ -17,7 +17,8 @@ namespace app {
 // Starts the supervisor, unless it is missing, still running, or was started less than 3 s ago.
 void launchService();
 // Never waits: a command the service cannot take at once is dropped, and logged once until delivery works again.
-void sendToService(const char* message);
+// Returns false when the command was not delivered.
+bool sendToService(const char* message);
 // The state file when its process is alive; else "connecting" while the supervisor prepares, "running" when the
 // control channel answers without a state file, "idle" otherwise.
 ServiceState readServiceState();

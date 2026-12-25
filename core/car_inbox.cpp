@@ -32,6 +32,7 @@ CarInbox::CarInbox()
       rotaryDrops_(0),
       focus_(kFocusNone),
       keyframe_(false),
+      audioFocusLoss_(false),
       night_(-1),
       nightStarted_(false),
       nightChanged_(false),
@@ -155,6 +156,14 @@ void CarInbox::postKeyframeRequest() {
     }
 }
 
+void CarInbox::postAudioFocusLoss() {
+    {
+        MutexLock lock(mutex_);
+        audioFocusLoss_ = true;
+    }
+    wake();
+}
+
 void CarInbox::postNight(bool night) {
     bool due;
     {
@@ -211,6 +220,8 @@ void CarInbox::take(CarBatch& batch) {
     focus_ = kFocusNone;
     batch.keyframe = keyframe_;
     keyframe_ = false;
+    batch.audioFocusLoss = audioFocusLoss_;
+    audioFocusLoss_ = false;
     batch.nightChanged = nightChanged_ && nightStarted_;
     nightChanged_ = false;
     batch.microphone.swap(microphone_);
@@ -281,6 +292,7 @@ void CarInbox::reset() {
     keyDrops_ = rotaryDrops_ = 0;
     focus_ = kFocusNone;
     keyframe_ = false;
+    audioFocusLoss_ = false;
     nightStarted_ = nightChanged_ = false;
     location_.reset();
     microphoneOpen_ = false;

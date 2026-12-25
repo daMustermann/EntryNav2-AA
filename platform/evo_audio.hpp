@@ -1,15 +1,17 @@
 // Copyright (c) 2026 CallMeLewis
 // Sound over Wi-Fi: the phone's media (AA channel 9) and its speech and guidance (channel 8), played on the car.
 //
-// Off unless the settings file exists (service_contract.hpp, kAudioWifi): without it nothing here runs, the phone is
-// told about no media sink and its sound stays on the car's Bluetooth, as before. With it, both streams are mixed
-// (platform/audio_mixer.hpp) and written to one playback PCM of the car (platform/evo_alsa_out.hpp), opened at the
-// first sound and closed after a few seconds of silence. Before the first sound, the car's audio manager is asked to
-// connect the PCM to the speakers (platform/audio_route.hpp), and the route is given back when the session ends.
+// On by default (service_contract.hpp, kAudioWifi): the settings file tunes it, and a line "off" keeps sound on the
+// car's Bluetooth. Without the car's libasound, start() fails and the phone is told about no media sink, so its sound
+// stays on Bluetooth. Otherwise both streams are mixed (platform/audio_mixer.hpp) and written to one playback PCM of
+// the car (platform/evo_alsa_out.hpp), opened at the first sound and closed after a few seconds of silence. Before the
+// first sound, the car's audio manager is asked to connect the PCM to the speakers (platform/audio_route.hpp), and the
+// route is given back when the session ends.
 // While the phone's music isn't playing on the car, a prompt plays on a PCM of its own under a route of its own, so the
 // car lowers the radio instead of giving its source to the phone (platform/prompt_path.hpp).
 //
 // The settings file, one setting per line, each optional:
+//   off          sound stays on Bluetooth (and "on" turns it back on)
 //   pcm=<name>   the playback PCM, a name of the car's /etc/asound.conf ("entertainment" when absent)
 //   route=<hex>  the route asked of the car's audio manager, 0 for none (0x315 with "entertainment", else none)
 //   gain=<0-100> the whole mix, in percent (100 when absent)
@@ -40,18 +42,20 @@ struct AudioSettings {
     uint16_t route;  // asked of the car's audio manager before the first sound, 0 for none
     std::string promptPcm;
     uint16_t promptRoute;  // 0: prompts stay in the mix
+    bool enabled;          // false: a line "off" in the file; sound stays on Bluetooth
     AudioSettings()
         : pcm("entertainment"),
           gainPercent(100),
           duckPercent(30),
           route(0x315),
           promptPcm("carplay_alt"),
-          promptRoute(0x31A) {}
+          promptRoute(0x31A),
+          enabled(true) {}
 };
 
 // A PCM name as accepted from the file: 1 to 63 of A-Z a-z 0-9 _ - . : , =
 bool validPcmName(const std::string& name);
-// False when there is no file: sound stays on Bluetooth. An invalid line keeps that setting's default.
+// False when there is no file: the defaults stay, sound over Wi-Fi on. An invalid line keeps that setting's default.
 bool loadAudioSettings(const char* path, AudioSettings& settings);
 
 class EvoAudio {
@@ -71,6 +75,20 @@ public:
     // False when the car's libasound cannot be loaded or the thread cannot start: sound must stay on Bluetooth.
     bool start(const AudioSettings& settings);
     void stop();
+    // False before start(), after stop(), or once sound over Wi-Fi was given up for this service run because the car
+    // did not take the route or the PCM did not open within fallbackMs while Android Auto was on screen.
+    bool usable();
+    // Called once when that happens, never under a lock: the service tells the phone its sound is lost and uses
+    // Bluetooth from the next session. Set before start().
+    using Unavailable = void (*)(void* user);
+    void setUnavailable(Unavailable fn, void* user) {
+        unavailable_ = fn;
+        unavailableUser_ = user;
+    }
+    // From the iDrive app's "show" and "hide": when Android Auto comes back on screen after the radio took the
+    // source, the order is asked for again even though the phone never stopped its music.
+    void screenShown();
+    void screenHidden();
 
     // From the session thread; none blocks longer than a copy of the sound.
     // A stream starts (config: the index in the channel's list of configurations) or stops.
@@ -94,11 +112,13 @@ public:
     // retryMs, doubled at each failure up to retryMaxMs; after `tries` failures in a row, only once the phone starts
     // its music. A route the car granted whose source the app has not seen play within confirmMs counts as a failure,
     // and so does one lost sooner than steadyMs after it played, so a car that keeps taking it back is not asked
-    // without pause.
+    // without pause. fallbackMs: Android Auto shown with music waiting this long without a granted route and an open
+    // PCM gives sound over Wi-Fi up for this service run.
     struct RouteTimes {
-        uint32_t retryMs, retryMaxMs, confirmMs, steadyMs;
+        uint32_t retryMs, retryMaxMs, confirmMs, steadyMs, fallbackMs;
         unsigned tries;
-        RouteTimes() : retryMs(5000), retryMaxMs(60000), confirmMs(8000), steadyMs(60000), tries(8) {}
+        RouteTimes()
+            : retryMs(5000), retryMaxMs(60000), confirmMs(8000), steadyMs(60000), fallbackMs(15000), tries(8) {}
     };
     void setRouteTimesForTest(const RouteTimes& times) { routeTimes_ = times; }  // before start()
 
@@ -122,6 +142,7 @@ private:
     static bool prime(AlsaOut& out, unsigned channels);
     void logStats(const char* when);
     bool musicPlaying(uint32_t nowMs) const;  // under mu_
+    bool checkFallback(uint32_t nowMs, bool outputOpen);
     void startPrompt(unsigned rate, uint32_t nowMs);
     void askPromptRoute(bool build, uint32_t ask, bool wait = false);
 
@@ -144,11 +165,17 @@ private:
     uint32_t routeHeldMs_;    // when it was granted or first seen playing
     int carSource_;           // the app's last report, -1 for none in this session
     RouteTimes routeTimes_;
-    void askMediaRoute(uint32_t nowMs);  // from the playback thread, while there is sound
+    bool shown_;                         // Android Auto on screen (screenShown/screenHidden)
+    bool routeWake_;                     // wake the playback thread to ask the route without sound
+    bool gaveUp_;                        // route or PCM not taken in time: Bluetooth from the next session
+    uint32_t routeProblemSinceMs_;       // shown with music waiting, no held route or open PCM (0: healthy)
+    void askMediaRoute(uint32_t nowMs);  // from the playback thread, while there is sound or routeWake_
     // Under mu_: one more failure. The pause before the next build, or 0 when it now waits for the phone's music.
     uint32_t routeFailed(uint32_t nowMs);
     MediaPlayed mediaPlayed_;
     void* mediaPlayedUser_;
+    Unavailable unavailable_;
+    void* unavailableUser_;
     // Under mu_: the music ran dry while the phone had not stopped it, at that time (0: it plays or is stopped), and
     // how many times in this session.
     uint32_t mediaDryMs_;

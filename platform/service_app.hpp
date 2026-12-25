@@ -96,6 +96,9 @@ public:
     static void navStatus(uint16_t msgId, const uint8_t* body, size_t len, void* user);
     // The phone's track: written to contract::kTrackFile for the iDrive app (its cluster player shows the title).
     static void track(const aa::TrackInfo& info, void* user);
+    // Sound over Wi-Fi was given up this run (platform/evo_audio.hpp): tell the phone its sound is lost, and the state
+    // file tells the iDrive app to switch to Bluetooth audio. Runs on the audio playback thread.
+    static void audioUnavailable(void* user);
     static void ended(void* user);
     static void connected(int fd, void* user);  // a phone on Wi-Fi: startSession(fd, user)
     // A phone on Wi-Fi connected again while its session runs there: that session ends and this one starts.
@@ -132,7 +135,7 @@ public:
     EvoVideo video;
     aa::AASession session;
     EvoMic mic;                // car mic for the Assistant (stopped before the session it posts to)
-    EvoAudio audio;            // sound over Wi-Fi, when its settings file exists (stopped after the session)
+    EvoAudio audio;            // sound over Wi-Fi, on by default (stopped after the session)
     evo::kombi::Arrows kombi;  // AA turn-by-turn -> HUD/cluster arrows, SOME/IP 0xB006 to the KOMBI
     aa::TcpServer server;
     aa::ApInfo ap;

@@ -8,8 +8,8 @@ the car. This reads what a drive leaves behind and fails on what that bug, or on
   - no connected session of at least ten minutes;
   - the service's "iDrive app silent" (platform/app_heartbeat.hpp) or any "thread guard:" line (hmi_affinity.hpp);
   - no gear or track lines from the app while connected;
-  - with the cluster player (audio-wifi): no reading of iDrive's entertainment source on HmiMain3D's thread, a warning
-    that readings stopped, or no switch away from Android Auto's source and back during the drive.
+  - with the cluster player (sound over Wi-Fi on): no reading of iDrive's entertainment source on HmiMain3D's thread, a
+    warning that readings stopped, or no switch away from Android Auto's source and back during the drive.
 
 Take the report with logging on, after driving connected for ten minutes or more and switching once to the radio and
 back to Android Auto, without restarting the head unit.

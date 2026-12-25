@@ -87,7 +87,7 @@ FLARE_PUBLISH = FLARE_DRIVE / "tools" / "flare_publish.py"
 MANIFEST = ROOT / "plugins" / f"{FEED}.toml"
 FEED_URL = f"https://updates.darkzone.dev/{FEED}"
 WRANGLER = "wrangler@4.146.0"  # the version the Flare apps pin
-REPO = "CallMeLewis/AA-EntryNav"
+REPO = "daMustermann/EntryNav2-AA"
 # Only for Flare Drive versions that still limit installing to two firmware: they install on 202306092158 only when the
 # index lists it. Releases install on any firmware; later Flare Drive versions ignore this list.
 FIRMWARE = ["202111011321", "202306092158"]
@@ -428,7 +428,7 @@ def publish(args):
     # zips hold the same files in different bytes. A clean build: objects left from an earlier build would otherwise be
     # shipped as this commit's.
     verify_arm.run_all(ROOT, (*verify_arm.CHECKS, "tools/package_release.py"), clean=True)
-    archive = ROOT / "artifacts" / f"aa-entrynav-{version}-armhf.tar"
+    archive = ROOT / "artifacts" / f"entrynav2-aa-{version}-armhf.tar"
     upload(key, index, archive, version, head, args.stable, note, body)
 
 
@@ -513,10 +513,10 @@ def upload(key, index, archive, version, commit, stable, note, body):
     then reads the archive back from the bucket."""
     data = archive.read_bytes()
     with tarfile.open(archive) as tar:
-        recorded = tar.extractfile(f"aa-entrynav-{version}/opt/aa/VERSION").read().decode().strip()
+        recorded = tar.extractfile(f"entrynav2-aa-{version}/opt/aa/VERSION").read().decode().strip()
     if recorded != version:
         sys.exit(f"FAIL: the archive says {recorded}, not {version}.")
-    name = f"aa-entrynav-{version}-armhf.tar"
+    name = f"entrynav2-aa-{version}-armhf.tar"
     entry = {
         "version": version,
         "file": f"releases/{version}/{name}",

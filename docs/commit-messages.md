@@ -8,7 +8,7 @@ The two have different readers:
 
 |          | Commit messages                                                   | Release notes                                  |
 | -------- | ----------------------------------------------------------------- | ---------------------------------------------- |
-| For      | Developers reading the history                                    | People running AA-EntryNav in their car        |
+| For      | Developers reading the history                                    | People running EntryNav2-AA in their car        |
 | Says     | What changed in the project and why                               | What they can now do or notice in the car      |
 | Covers   | Every change, including refactoring, tests, CI, build and tooling | Only what someone using it can notice          |
 | Wording  | Technical terms, file, command and function names are fine        | The car's and Flare Drive's own words          |

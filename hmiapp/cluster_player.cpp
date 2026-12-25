@@ -11,6 +11,7 @@
 
 #include <atomic>
 
+#include "../platform/audio_wifi_setting.hpp"
 #include "../platform/service_contract.hpp"
 #include "app_log.hpp"
 #include "hmi_affinity.hpp"
@@ -357,7 +358,7 @@ void releaseClusterPlayer() {
 }
 
 void captureClusterPlayer() {
-    if (access(contract::kAudioWifi, F_OK) != 0) {
+    if (!evo::audioWifiSelected(contract::kAudioWifi, contract::kSelectBtAudio)) {
         return;
     }
     if (pipe(g_pipe) != 0) {

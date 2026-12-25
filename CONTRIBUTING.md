@@ -1,13 +1,14 @@
-# Working on AA-EntryNav
+# Working on EntryNav2-AA
 
-Everything here is in English: the docs, code, comments, logs, commit messages and the CHANGELOG.
+The docs, code, comments, logs, commit messages and the CHANGELOG are in English. The iDrive app and Mini-AA
+show German text.
 
 ## Ways to help
 
 - **Report how the check goes on your car.** `sh setup.sh check` from the [installation guide](docs/INSTALLATION.md)
   writes nothing to the head unit, so you can run it without installing. Open an issue with its output and the first
   line of `/etc/version`.
-- **Report a bug.** Give the AA-EntryNav version and the car's software version. Logs help most: create the
+- **Report a bug.** Give the EntryNav2-AA version and the car's software version. Logs help most: create the
   `maintenance` file, reproduce the problem, then attach `app.log` and the service log.
 - **Send a pull request.** For anything bigger than a small fix, open an issue first so we can agree on the approach.
 
@@ -37,17 +38,17 @@ push to `main` or a `release/*` branch, the hook also runs `tools/verify_arm.py`
 
 A change must keep all of these true:
 
-- Only `tools/setup.sh` writes to the car's system. It changes the two AA-EntryNav folders and nothing else, and only
+- Only `tools/setup.sh` writes to the car's system. It changes the two EntryNav2-AA folders and nothing else, and only
   by renaming a complete folder it has already checked into place. A new kind of write goes into `setup.sh`, with a
   case in `tests/test_setup.py` that cuts the power at each step.
-- AA-EntryNav adds two folders and replaces no BMW file. It never restarts a BMW service by itself, and uninstalling
+- EntryNav2-AA adds two folders and replaces no BMW file. It never restarts a BMW service by itself, and uninstalling
   removes both folders.
 - The compatibility check writes only to `/tmp`, which is in memory.
 - When Android Auto stops, iDrive gets its Bluetooth back.
-- Android Auto over a USB cable stays off until its `usb` file exists. In that mode, AA-EntryNav reads the car's
+- Android Auto over a USB cable stays off until its `usb` file exists. In that mode, EntryNav2-AA reads the car's
   Bluetooth stack without changing it.
 - If the iDrive app's crash guard can't record a start, it keeps the app switched off (`hmiapp/crash_guard.hpp`).
-- Any new traffic AA-EntryNav sends on the car's network goes in the CHANGELOG and the installation guide.
+- Any new traffic EntryNav2-AA sends on the car's network goes in the CHANGELOG and the installation guide.
 - Settings come from constants, command-line arguments and the switch files in `/var/local/data/AA`. Environment
   variables set nothing. Prefer automatic behaviour over new setting files, never gate a user feature behind a
   diagnostic flag or multiple files, and give every user-facing setting a control in Flare Drive.
@@ -85,12 +86,12 @@ and nothing counts as working until it has run in a car.
 | Python | 3.9 or later, a `main()` function, `pathlib`, no `assert` for checks | `python tools/format_sources.py`, `ruff check .` (0.6.9) |
 | Shell | POSIX `sh` for BusyBox 1.21, ASCII only, 4-space indents | `shellcheck`, `shfmt -i 4` |
 
-Each module tags its log lines with its own name, such as `[Video]` or `[KombiNav]`. The app's text on iDrive is in
-English, and `hmiapp/make_db.py` holds its translation for each iDrive language.
+Each module tags its log lines with its own name, such as `[Video]` or `[KombiNav]`. The app's text on iDrive and in
+Mini-AA is in German. `hmiapp/make_db.py` holds the German text, with English and French overrides.
 
 ### File headers
 
-A file written for AA-EntryNav opens with the copyright line and one line on what the file does:
+A file written for EntryNav2-AA opens with the copyright line and one line on what the file does:
 
 ```cpp
 // Copyright (c) 2026 CallMeLewis
@@ -122,3 +123,8 @@ A file that holds entry-aad's code keeps its original header, `Copyright (c) 202
    from the CHANGELOG section. It changes nothing in the repository, so there is nothing to commit afterwards.
    `flare-publish` is in Flare Drive's repo, which must be cloned beside this one (or set `FLARE_DRIVE_REPO`), and
    needs the publishing service token on this PC. Flare Drive's `docs/publishing.md` describes the process.
+5. To publish for Mini-AA alone, run `tools/publish_github.py` after `tools/package_release.py`. It needs the `gh` CLI
+   signed in to GitHub and the repository `daMustermann/EntryNav2-AA` pushed to GitHub. It takes the notes from the
+   version's CHANGELOG section, or from `[Unreleased]` when that section does not exist yet. Mini-AA checks that release on its next start and needs no new app build for a new Android
+   Auto release. Build the app with `bash mini-aa/build.sh` when the app changes or the bundled archive should
+   change.

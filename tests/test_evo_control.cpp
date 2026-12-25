@@ -64,6 +64,8 @@ int main() {
     CHECK(!evo::parseControlCommand("carsource", 9, c));
     CHECK(evo::parseControlCommand("alive 7", 7, c) && c.verb == "alive" && c.arg == 7);  // the app's heartbeat
     CHECK(!evo::parseControlCommand("alive", 5, c));
+    CHECK(evo::parseControlCommand("voice", 5, c) && c.verb == "voice" && !c.hasArg);  // steering wheel voice key
+    CHECK(!evo::parseControlCommand("voice 1", 7, c));
     CHECK(!evo::parseControlCommand("gear", 4, c) && !evo::parseControlCommand("show 1", 6, c));
     CHECK(!evo::parseControlCommand("reboot", 6, c) && !evo::parseControlCommand("", 0, c));
     CHECK(!evo::parseControlCommand("gear 2 x", 8, c));
@@ -211,12 +213,12 @@ int main() {
     } else {
         puts("note: not root, the check of another user's commands is skipped");
     }
-    ctl.writeState("connecting", 0);
+    ctl.writeState("connecting", 0, 1);
     char expect[64];
-    snprintf(expect, sizeof(expect), "connecting %d 0\n", (int)getpid());
+    snprintf(expect, sizeof(expect), "connecting %d 0 1\n", (int)getpid());
     CHECK(text(state) == expect);
-    ctl.writeState("connected", 1);
-    snprintf(expect, sizeof(expect), "connected %d 1\n", (int)getpid());
+    ctl.writeState("connected", 1, 0);
+    snprintf(expect, sizeof(expect), "connected %d 1 0\n", (int)getpid());
     CHECK(text(state) == expect);
     ctl.stop();
     CHECK(access(state, F_OK) != 0);  // removed on stop: the app shows "Android Auto" again

@@ -7,7 +7,7 @@ Follow these when writing or editing release notes, which every version needs.
 Everything is written in one place: the release's section of [CHANGELOG.md](../CHANGELOG.md), newest at the top.
 `tools/publish_release.py` takes three texts from it:
 
-- **The CHANGELOG section itself.** It is for people running AA-EntryNav, whether through Flare Drive or by hand with
+- **The CHANGELOG section itself.** It is for people running EntryNav2-AA, whether through Flare Drive or by hand with
   `setup.sh`, not a record of every change: that record is the git history, written following
   [commit-messages.md](commit-messages.md).
 - **The Flare Drive note**: one short paragraph, written in the section as an HTML comment, `<!-- Flare Drive: ... -->`.
@@ -20,6 +20,7 @@ Everything is written in one place: the release's section of [CHANGELOG.md](../C
   callout, `##` headings, bullets, bold and inline code; a link shows as its text only.
 
 `publish_release.py preview` shows the Flare Drive note and the GitHub Release's text as `publish` will use them.
+`publish_github.py` takes the same CHANGELOG section for the GitHub release that Mini-AA reads.
 
 Changes collect under `## [Unreleased]` as they land. `publish_release.py prepare X.Y.Z "<summary>"` turns that into
 the version's section and makes the release commit.

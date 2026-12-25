@@ -1386,6 +1386,29 @@ std::string keptFocus() {
     return std::string();
 }
 
+// Sound over Wi-Fi given up: the phone is told its sound is lost (AudioFocusResponse LOSS, state 3) without a request.
+// On the clock, so kept out of the golden. An empty verdict means it passed.
+std::string audioLost() {
+    std::vector<std::string> log;
+    Link link;
+    Phone phone(link.phoneFd, log);
+    phone.handshake();
+    phone.discover();
+    const size_t from = log.size();
+    link.session.postAudioFocusLoss();
+    phone.settle();
+    bool found = false;
+    for (size_t i = from; i < log.size(); ++i) {
+        if (log[i] == "hu ch=0 fl=0b 0013 0803") {
+            found = true;
+        }
+    }
+    if (!found) {
+        return "no AudioFocusResponse(state=3) on the control channel";
+    }
+    return std::string();
+}
+
 struct Scenario {
     const char* name;
     void (*run)(std::vector<std::string>&);
@@ -1478,6 +1501,7 @@ int main(int argc, char** argv) {
     const std::string keyframe = writing ? std::string() : keyframeAfterLoss();
     const std::string badRecord = writing ? std::string() : tlsAfterBadRecord();
     const std::string kept = writing ? std::string() : keptFocus();
+    const std::string lost = writing ? std::string() : audioLost();
     takeEvents();
     fflush(stdout);
     dup2(console, 1);
@@ -1552,7 +1576,12 @@ int main(int argc, char** argv) {
         printf("FAIL session, focus kept from before the video setup: %s\n", kept.c_str());
         return 1;
     }
+    if (!lost.empty()) {
+        printf("FAIL session, sound lost: %s\n", lost.c_str());
+        return 1;
+    }
     puts("PASS session, focus kept from before the video setup: sent right after it when it differs, never later");
+    puts("PASS session, sound lost: the phone gets AudioFocusResponse LOSS without a request");
     puts("PASS session, IDR after a lost frame: focus off and on, not in the video's first 5 s, once in 10 s");
     puts("PASS session, music nobody plays: its messages are acked at the limit, not before, and the session goes on");
     puts(

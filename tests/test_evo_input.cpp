@@ -390,8 +390,9 @@ int main() {
         tv.data = t0;
         kk.onMessage(tv);
         // Voice button 15.02.512, same status byte (seen on the car: 01 pressed, 00 released, also for a 3 s hold).
-        // A tap stays with iDrive; a hold of kVoiceHoldMs sends Android Auto's voice key once, while still held, on
-        // the same conditions as the phone button.
+        // This vMOST copy is read for the log only: the key reaches Android Auto through the iDrive app's hook
+        // (voice_key.hpp), which sends "voice" -> voiceKey(): a press and release of SEARCH on the same terms as the
+        // phone button (input forwarded, picture owned, no call).
         evo::VmostMsgView pt = tv;
         pt.fkt = 0x512;
         {
@@ -401,45 +402,31 @@ int main() {
             CHECK(evo::decodeTelephoneButton(pt) == -1);
             pt.data = p3;
             CHECK(evo::decodeVoiceButton(pt) == -1);
-            CHECK(evo::kVoiceHoldMs > 750);  // above BMW's own limit, so a press never goes to both
             const int b0 = rec.n;
-            // A tap: pressed and released at once. Nothing to Android Auto, then or later.
             pt.data = p1;
             kk.onMessage(pt);
             pt.data = p0;
             kk.onMessage(pt);
-            kk.onTick(evo::monoMs() + evo::kVoiceHoldMs + 100);
-            CHECK(rec.n == b0);
-            // A hold: nothing before kVoiceHoldMs, the voice key once it is reached, nothing more on release.
-            pt.data = p1;
-            kk.onMessage(pt);
-            kk.onMessage(pt);  // a repeated status while held: still one press
-            const uint32_t down = evo::monoMs();
-            kk.onTick(down + evo::kVoiceHoldMs / 2);
-            CHECK(rec.n == b0);
-            kk.onTick(down + evo::kVoiceHoldMs + 50);
-            kk.onTick(down + evo::kVoiceHoldMs + 150);
+            CHECK(rec.n == b0);  // the vMOST copy itself forwards nothing
+            kk.voiceKey();
             CHECK(rec.n == b0 + 2 && rec.e[b0].keycode == aa::AAK_SEARCH && rec.e[b0].down == 1 &&
                   rec.e[b0 + 1].keycode == aa::AAK_SEARCH && rec.e[b0 + 1].down == 0);
-            pt.data = p0;
-            kk.onMessage(pt);
-            CHECK(rec.n == b0 + 2);
-            // During a call the voice button is iDrive's, as the phone button is.
+            // During a call the voice key is iDrive's, as the phone button is.
             kk.setPhoneToIdrive(true);
-            pt.data = p1;
-            kk.onMessage(pt);
-            kk.onTick(evo::monoMs() + evo::kVoiceHoldMs + 50);
-            pt.data = p0;
-            kk.onMessage(pt);
+            kk.voiceKey();
             CHECK(rec.n == b0 + 2);
             kk.setPhoneToIdrive(false);
+            // Android Auto not on screen: nothing sent either.
+            kk.setOwned(false);
+            kk.voiceKey();
+            CHECK(rec.n == b0 + 2);
+            kk.setOwned(true);
             // SearchSwitch1 0x511 and SpecialFunction 0x513 do nothing.
             pt.fkt = 0x511;
             pt.data = p1;
             kk.onMessage(pt);
             pt.fkt = 0x513;
             kk.onMessage(pt);
-            kk.onTick(evo::monoMs() + evo::kVoiceHoldMs + 50);
             CHECK(rec.n == b0 + 2);
             pt.fkt = 0x512;
         }
