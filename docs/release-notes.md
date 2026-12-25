@@ -8,9 +8,10 @@ Everything is written in one place: the release's section of [CHANGELOG.md](../C
 for people running EntryNav2-AA, whether through Mini-AA or by hand with `setup.sh`, not a record of every change: that
 record is the git history, written following [commit-messages.md](commit-messages.md).
 
-`tools/publish_github.py` takes the GitHub Release's text from the same section: an `Action needed:` paragraph becomes
-a `> [!IMPORTANT]` callout, `###` headings become `##`, and each paragraph or bullet goes on one line, since GitHub
-shows hard line breaks. Mini-AA shows that GitHub Release text when a new release is offered.
+`tools/publish_github.py` takes the GitHub Release's text from the same section: an `Action needed:` paragraph loses
+its label, has its first character uppercased and becomes a `> [!IMPORTANT]` callout; `###` headings become `##`; and
+each paragraph or bullet goes on one line, since GitHub shows hard line breaks. A file given with `--notes-file` goes
+to GitHub as it is. Mini-AA reads the release's version and assets, not its notes.
 
 Changes collect under `## [Unreleased]` as they land. For a release, move them into a section `## [X.Y.Z] - YYYY-MM-DD`
 with a `[X.Y.Z]:` link to the tag at the end of the file, and commit it with `VERSION` as `Release X.Y.Z: <summary>`.

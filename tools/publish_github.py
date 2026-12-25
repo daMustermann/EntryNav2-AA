@@ -28,6 +28,7 @@ DEFAULT_REPO = "daMustermann/EntryNav2-AA"
 CHANGELOG = ROOT / "CHANGELOG.md"
 HEADING = re.compile(r"^## \[([^\]]+)\].*$", re.M)
 LINK = re.compile(r"^\[[^\]]+\]: ", re.M)
+ACTION_NEEDED = "Action needed:"
 
 
 def section_notes(text: str, name: str) -> Optional[str]:
@@ -42,13 +43,35 @@ def section_notes(text: str, name: str) -> Optional[str]:
     return None
 
 
+def format_notes(body: str) -> str:
+    """The GitHub Release's text from a CHANGELOG section body: an 'Action needed:' paragraph becomes an IMPORTANT
+    callout, ### headings become ##, and each paragraph or bullet goes on one line."""
+    blocks = []  # unwrapped paragraphs, bullets and headings; "" for a blank line
+    for line in body.splitlines():
+        line = line.strip()
+        if not line or line.startswith(("- ", "#")) or not blocks or not blocks[-1] or blocks[-1].startswith("#"):
+            blocks.append(line)
+        else:
+            blocks[-1] += " " + line
+    lines = []
+    for block in blocks:
+        if block.startswith("### "):
+            block = block[1:]
+        elif block.startswith(ACTION_NEEDED):
+            action = block[len(ACTION_NEEDED) :].strip()
+            block = f"> [!IMPORTANT]\n> {action[:1].upper()}{action[1:]}"
+        if block or (lines and lines[-1]):
+            lines.append(block)
+    return "\n".join(lines).strip()
+
+
 def release_notes(version: str) -> str:
-    """The version's CHANGELOG section, else the Unreleased section, else a bare title."""
+    """The version's CHANGELOG section as GitHub Release text, else the Unreleased section, else a bare title."""
     if CHANGELOG.is_file():
         text = CHANGELOG.read_text(encoding="utf-8")
         body = section_notes(text, version) or section_notes(text, "Unreleased")
         if body:
-            return body
+            return format_notes(body)
     return f"EntryNav2-AA {version}"
 
 
@@ -96,7 +119,7 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as folder:
         if args.notes_file:
-            notes_file = Path(args.notes_file)
+            notes_file = Path(args.notes_file).resolve()
         else:
             notes_file = Path(folder) / "notes.md"
             notes_file.write_bytes((release_notes(version) + "\n").encode("utf-8"))

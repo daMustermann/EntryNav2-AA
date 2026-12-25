@@ -1,8 +1,11 @@
 # Copyright (c) 2026 CallMeLewis
 """tools/publish_github.py: release notes and archive checks for the GitHub release Mini-AA reads."""
 
+import contextlib
 import hashlib
 import io
+import os
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -37,6 +40,73 @@ def make_archive(folder, version, recorded=None, bad_checksum=False):
     return archive, checksum
 
 
+def formatted():
+    section = (
+        "Action needed: do the\n"
+        "thing now.\n\n"
+        "### Added\n\n"
+        "- A change that\n"
+        "  wraps onto another line.\n"
+        "- Another change.\n\n"
+        "### Fixed\n\n"
+        "- A fix.\n"
+    )
+    expected = (
+        "> [!IMPORTANT]\n"
+        "> Do the thing now.\n\n"
+        "## Added\n\n"
+        "- A change that wraps onto another line.\n"
+        "- Another change.\n\n"
+        "## Fixed\n\n"
+        "- A fix."
+    )
+    check(pg.format_notes(section) == expected, "GitHub notes use a callout, ## headings and one line per bullet")
+    check(
+        pg.format_notes("A summary that\nwraps.\n") == "A summary that wraps.",
+        "plain paragraphs unwrap onto one line",
+    )
+
+
+def cli_notes_file():
+    with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as work:
+        root = Path(folder)
+        artifacts = root / "artifacts"
+        artifacts.mkdir()
+        (root / "VERSION").write_text("1.2.3-test.1\n", encoding="utf-8")
+        make_archive(artifacts, "1.2.3-test.1")
+        supplied = Path(work) / "custom-notes.md"
+        original_notes = b"> [!NOTE]\n> Given as is.\n"
+        supplied.write_bytes(original_notes)
+        calls = []
+
+        def fake_run(command, **kwargs):
+            calls.append(command)
+            if command[:2] == ["gh", "auth"]:
+                return subprocess.CompletedProcess(command, 0)
+            if command[:3] == ["gh", "release", "view"]:
+                return subprocess.CompletedProcess(command, 1)
+            return subprocess.CompletedProcess(command, 0)
+
+        original = (pg.ROOT, pg.subprocess.run, pg.shutil.which, os.getcwd(), sys.argv)
+        try:
+            pg.ROOT = root
+            pg.subprocess.run = fake_run
+            pg.shutil.which = lambda name: "gh"
+            os.chdir(work)
+            sys.argv = ["publish_github.py", "--notes-file", "custom-notes.md"]
+            with contextlib.redirect_stdout(io.StringIO()):
+                pg.main()
+        finally:
+            pg.ROOT, pg.subprocess.run, pg.shutil.which, cwd, sys.argv = original
+            os.chdir(cwd)
+        create = next((command for command in calls if command[:3] == ["gh", "release", "create"]), None)
+        check(create is not None, "main calls gh release create")
+        if create is not None:
+            path = Path(create[create.index("--notes-file") + 1])
+            check(path == supplied.resolve(), "--notes-file resolves from the caller's directory")
+            check(supplied.read_bytes() == original_notes, "--notes-file is passed unchanged")
+
+
 def notes():
     original = pg.CHANGELOG
     try:
@@ -55,9 +125,12 @@ def notes():
                 newline="\n",
             )
             body = pg.release_notes("1.2.3-test.1")
-            check(body.startswith("Action needed: do the thing."), "version notes start at the text, not the date")
+            check(
+                body.startswith("> [!IMPORTANT]\n> Do the thing."),
+                "version notes start with the callout, not the date",
+            )
             check("2026-12-25" not in body, "version notes leave out the date")
-            check("- A change." in body, "version notes keep the bullets")
+            check("## Added\n\n- A change." in body, "version notes raise headings and keep the bullets")
             check(pg.release_notes("9.9.9") == "Still open.", "a missing version section uses Unreleased")
             pg.CHANGELOG.write_text("# Changelog\n\nNothing yet.\n", encoding="utf-8", newline="\n")
             check(pg.release_notes("9.9.9") == "EntryNav2-AA 9.9.9", "no notes section gives the bare title")
@@ -97,8 +170,10 @@ def archives():
                 pass
 
 
+formatted()
+cli_notes_file()
 notes()
 archives()
 if failures:
     sys.exit(f"test_publish_github: {failures} failure(s)")
-print("PASS publish_github: notes skip the date and link lines, and a mismatched archive or checksum is refused")
+print("PASS publish_github: notes format for GitHub, and a mismatched archive or checksum is refused")
