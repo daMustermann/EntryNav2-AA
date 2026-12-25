@@ -180,7 +180,7 @@ HOST_TESTS = \
     host-car-identity host-pin-lock host-qr-code host-flare-link host-qr-png host-crash-guard host-setup \
     host-release-version host-log-profile host-pb host-volume-pill host-volume-filter host-audio-mixer \
     host-rate-converter host-prompt-path \
-    host-media-metadata host-utf16 host-hmi-affinity host-smoke-check \
+    host-media-metadata host-utf16 host-hmi-affinity host-smoke-check host-publish-github \
     host-media-key-jump host-wheel-roller host-evo-audio host-aa-frame host-played-acks host-aa-messages host-tcp-server \
     host-no-inherit host-session-phone host-wireless-phone host-parsers host-alps-spp host-bluez-adapter host-kombi-phone host-kombi-display \
     host-kombi-graph host-kombi-guide host-kombi-client host-kombi-nav host-bmw-guidance host-kombi-golden \
@@ -287,6 +287,8 @@ host-smoke-check:
 	python3 -I tests/test_smoke_check.py
 host-release-version:
 	python3 -I tests/test_release_version.py
+host-publish-github:
+	python3 -I tests/test_publish_github.py
 host-log-profile:
 	$(HOST_CXX) $(HOST_FLAGS) tests/test_log_profile.cpp -o tests/test-log-profile
 	./tests/test-log-profile

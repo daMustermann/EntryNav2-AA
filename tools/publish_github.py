@@ -10,12 +10,15 @@ and its .sha256. This script creates that release with the `gh` command, signed 
 """
 
 import argparse
+import hashlib
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 from pathlib import Path
+from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -28,7 +31,7 @@ LINK = re.compile(r"^\[[^\]]+\]: ", re.M)
 NOTE = re.compile(r"<!--\s*Flare Drive:(.*?)-->", re.S)
 
 
-def section_notes(text: str, name: str) -> str | None:
+def section_notes(text: str, name: str) -> Optional[str]:
     """The body of the CHANGELOG section called ``name``, without its Flare Drive comment and link lines."""
     headings = list(HEADING.finditer(text))
     for index, heading in enumerate(headings):
@@ -50,6 +53,22 @@ def release_notes(version: str) -> str:
     return f"EntryNav2-AA {version}"
 
 
+def check_archive(version: str, archive: Path, checksum: Path) -> None:
+    """Refuse an archive whose checksum file or recorded VERSION does not match."""
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    parts = checksum.read_text(encoding="utf-8").split()
+    if not parts or parts[0].lower() != digest:
+        sys.exit(f"FAIL: {checksum.name} does not match {archive.name}.")
+    try:
+        with tarfile.open(archive) as tar:
+            member = tar.extractfile(f"entrynav2-aa-{version}/opt/aa/VERSION")
+            recorded = member.read().decode().strip() if member is not None else None
+    except (tarfile.TarError, KeyError, OSError, UnicodeDecodeError) as error:
+        sys.exit(f"FAIL: cannot read opt/aa/VERSION from {archive.name}: {error}")
+    if recorded != version:
+        sys.exit(f"FAIL: the archive says {recorded}, not {version}.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub repository (default: {DEFAULT_REPO})")
@@ -66,6 +85,7 @@ def main() -> None:
         sys.exit(f"FAIL: {archive} missing: run python tools/package_release.py first.")
     if not checksum.is_file():
         sys.exit(f"FAIL: {checksum} missing: run python tools/package_release.py first.")
+    check_archive(version, archive, checksum)
     if shutil.which("gh") is None:
         sys.exit("FAIL: the GitHub CLI (gh) is not installed.")
     tag = f"v{version}"

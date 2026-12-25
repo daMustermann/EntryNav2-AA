@@ -8,7 +8,9 @@ Each version links to the commit or tag its archive was built from.
 ## [0.1.10-test.1] - 2026-12-25
 
 <!-- Flare Drive:
-Action needed: sound over Wi-Fi is now the default. To use Bluetooth audio instead, turn it off in the AA Sound Switch app. Android Auto now starts your phone's Assistant from the steering-wheel voice button, keeps its buttons clear on MINI round screens, and Mini-AA updates it from your phone.
+Action needed: sound over Wi-Fi is now the default. To use Bluetooth audio instead, turn it off in the AA Sound Switch
+app. Android Auto now starts your phone's Assistant from the steering-wheel voice button, keeps its buttons clear on
+MINI round screens, and Mini-AA updates it from your phone.
 -->
 
 Action needed: sound over Wi-Fi is now on by default, and Flare Drive's off position no longer turns it off because it
