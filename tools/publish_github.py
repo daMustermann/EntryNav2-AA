@@ -100,7 +100,7 @@ def main() -> None:
             notes_file = Path(args.notes_file)
         else:
             notes_file = Path(folder) / "notes.md"
-            notes_file.write_text(release_notes(version) + "\n", encoding="utf-8")
+            notes_file.write_bytes((release_notes(version) + "\n").encode("utf-8"))
         command = [
             "gh",
             "release",
